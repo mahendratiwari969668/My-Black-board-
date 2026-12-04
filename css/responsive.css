@@ -1,0 +1,319 @@
+/* ==========================================================================
+   SmartBoard – Responsive Layout (Tablets, Mobile Portrait & Landscape)
+   ========================================================================== */
+
+@media (max-width: 1080px) {
+  .hide-tablet {
+    display: none !important;
+  }
+
+  .brand-btn {
+    max-width: 185px;
+  }
+
+  .board-subtitle {
+    max-width: 105px;
+  }
+
+  .quick-props-bar {
+    padding: 5px 8px;
+    gap: 6px;
+  }
+
+  .slider-pill input[type="range"] {
+    width: 58px;
+  }
+}
+
+/* Mobile & Compact Tablet Portrait */
+@media (max-width: 768px) {
+  :root {
+    --top-bar-height: 48px;
+  }
+
+  .hide-mobile {
+    display: none !important;
+  }
+
+  .top-bar {
+    padding: 0 6px;
+    gap: 4px;
+  }
+
+  .top-bar-group {
+    gap: 4px;
+  }
+
+  .brand-btn {
+    padding: 4px 6px;
+    gap: 5px;
+    max-width: 112px;
+  }
+
+  .brand-title {
+    font-size: 11px;
+  }
+
+  .board-subtitle {
+    display: none;
+  }
+
+  #btn-save .btn-label {
+    display: none;
+  }
+
+  .mode-btn {
+    padding: 0 7px;
+    height: 30px;
+  }
+
+  .mode-label {
+    display: none;
+  }
+
+  .page-pill-btn {
+    padding: 0 6px;
+    height: 30px;
+    font-size: 11px;
+  }
+
+  .page-pill-btn svg {
+    display: none;
+  }
+
+  .icon-btn {
+    height: 34px;
+    min-width: 34px;
+    padding: 0 6px;
+  }
+
+  .icon-btn.compact {
+    height: 30px;
+    min-width: 28px;
+    padding: 0 4px;
+  }
+
+  /* Move Tool Dock to Bottom on Mobile Portrait */
+  .workspace {
+    flex-direction: column;
+  }
+
+  .tool-dock {
+    order: 2;
+    width: 100%;
+    height: auto;
+    min-height: 58px;
+    border-right: none;
+    border-top: 1px solid var(--border-subtle);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .tool-dock-scroll {
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: 6px 8px;
+    gap: 6px;
+    width: max-content;
+    min-width: 100%;
+  }
+
+  .tool-btn {
+    width: auto;
+    min-width: 48px;
+    min-height: 44px;
+    padding: 4px 8px;
+    flex-shrink: 0;
+  }
+
+  .tool-divider {
+    width: 1px;
+    height: 28px;
+    margin: 0 2px;
+    flex-shrink: 0;
+  }
+
+  .canvas-stage {
+    order: 1;
+  }
+
+  /* On mobile, keep only active contextual selection / instrument actions visible */
+  .quick-props-bar {
+    top: 8px;
+    left: 8px;
+    max-width: calc(100vw - 16px);
+    padding: 4px 8px;
+    flex-wrap: wrap;
+  }
+
+  .quick-props-bar > :not(.quick-selection-actions):not(.quick-instrument-controls):not(.quick-geometry-controls) {
+    display: none;
+  }
+
+  .quick-props-bar:has(.quick-selection-actions.hidden):has(.quick-instrument-controls.hidden):has(.quick-geometry-controls.hidden) {
+    display: none;
+  }
+
+  .quick-selection-actions .prop-sep,
+  .quick-instrument-controls .prop-sep,
+  .quick-geometry-controls .prop-sep {
+    display: none;
+  }
+
+  .quick-instrument-controls,
+  .quick-geometry-controls {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .quick-geometry-controls .fill-mode-group {
+    display: none;
+  }
+
+  .zoom-hud {
+    right: 8px;
+    bottom: 8px;
+    padding: 3px;
+  }
+
+  .zoom-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .zoom-readout-btn {
+    min-width: 46px;
+    height: 34px;
+  }
+
+  .popover-panel {
+    width: min(320px, calc(100vw - 16px));
+    max-height: 62vh;
+  }
+
+  .text-editor-overlay {
+    max-width: calc(100% - 16px);
+    min-width: 240px;
+  }
+
+  .modal-dialog {
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 20px);
+  }
+
+  .board-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .board-item-actions {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+
+  .page-card-actions button,
+  .board-item-actions .fmt-btn {
+    min-height: 34px;
+  }
+
+  .toast-container {
+    bottom: 76px;
+  }
+}
+
+/* Very narrow phones (< 400px) */
+@media (max-width: 400px) {
+  .brand-meta {
+    display: none;
+  }
+
+  .chevron-icon {
+    display: none;
+  }
+
+  #btn-add-page-quick {
+    display: none;
+  }
+}
+
+/* Mobile Landscape Optimization (preserve vertical drawing height) */
+@media (max-height: 520px) and (min-width: 560px) {
+  :root {
+    --top-bar-height: 42px;
+    --dock-width: 54px;
+  }
+
+  .workspace {
+    flex-direction: row;
+  }
+
+  .tool-dock {
+    order: 0;
+    width: var(--dock-width);
+    height: auto;
+    min-height: 0;
+    border-top: none;
+    border-right: 1px solid var(--border-subtle);
+    padding-bottom: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .tool-dock-scroll {
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    padding: 4px;
+    gap: 3px;
+  }
+
+  .tool-btn {
+    width: 44px;
+    min-width: 44px;
+    min-height: 38px;
+    padding: 3px 2px;
+  }
+
+  .tool-name {
+    display: none;
+  }
+
+  .tool-divider {
+    width: 28px;
+    height: 1px;
+    margin: 2px 0;
+  }
+
+  .canvas-stage {
+    order: 1;
+  }
+
+  .top-bar {
+    padding: 0 8px;
+  }
+
+  .icon-btn {
+    height: 32px;
+    min-width: 32px;
+  }
+
+  .mode-label,
+  .btn-label {
+    display: none;
+  }
+
+  .quick-props-bar {
+    top: 6px;
+    left: 6px;
+  }
+
+  .quick-props-bar > :not(.quick-selection-actions) {
+    display: none;
+  }
+
+  .quick-props-bar:has(.quick-selection-actions.hidden) {
+    display: none;
+  }
+}

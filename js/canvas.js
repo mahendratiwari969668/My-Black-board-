@@ -1,0 +1,1352 @@
+/* ==========================================================================
+   SmartBoard – Core Canvas Engine, Camera, Backgrounds & Pointer Router
+   ========================================================================== */
+
+(function (global) {
+  'use strict';
+
+  const SmartBoard = (global.SmartBoard = global.SmartBoard || {});
+
+  const BLACKBOARD_INK = '#f5f7f2';
+  const WHITEBOARD_INK = '#1a1d24';
+  const MIN_ZOOM = 0.15;
+  const MAX_ZOOM = 5.0;
+
+  let canvas = null;
+  let ctx = null;
+  let stage = null;
+
+  // Offscreen caches
+  let inkCanvas = null;
+  let inkCtx = null;
+  let activeStrokeCanvas = null;
+  let activeStrokeCtx = null;
+  let chalkGrainPattern = null;
+
+  let dpr = 1;
+  let viewWidth = 800;
+  let viewHeight = 600;
+  let inkDirty = true;
+  let inkCacheCam = { panX: 0, panY: 0, zoom: 1 };
+  let inkRebuildTimer = null;
+  let renderRequested = false;
+
+  // Hooks provided by app.js
+  let callbacks = {};
+
+  // Pointer & Navigation State
+  const activePointers = new Map();
+  let activePenPointerId = null;
+  let gestureMode = 'none'; // 'none' | 'tool' | 'pan' | 'pinch' | 'drag-object' | 'stroke-erase'
+  let panStart = null;
+  let pinchStart = null;
+  let hoverScreenPos = null;
+  let spacePanHeld = false;
+
+  // Active drag state for object moving in Select tool, Geometry edit handles, Stroke Eraser & Snap
+  let dragObjState = null;
+  let editGeomState = null;
+  let strokeEraseState = null;
+  let activeSnapEdge = null;
+
+  // Deterministic chalkboard grain pattern (256x256)
+  function getChalkboardPattern(targetCtx) {
+    if (chalkGrainPattern) return chalkGrainPattern;
+    const pCanvas = document.createElement('canvas');
+    pCanvas.width = 256;
+    pCanvas.height = 256;
+    const pCtx = pCanvas.getContext('2d');
+    let seed = 918273;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    // Subtle chalk dust smudges & micro-specks
+    for (let i = 0; i < 1800; i++) {
+      const x = rand() * 256;
+      const y = rand() * 256;
+      const r = 0.5 + rand() * 1.4;
+      const alpha = 0.012 + rand() * 0.025;
+      pCtx.fillStyle = rand() > 0.4 ? `rgba(255, 255, 255, ${alpha})` : `rgba(0, 0, 0, ${alpha * 1.4})`;
+      pCtx.beginPath();
+      pCtx.arc(x, y, r, 0, Math.PI * 2);
+      pCtx.fill();
+    }
+
+    chalkGrainPattern = targetCtx.createPattern(pCanvas, 'repeat');
+    return chalkGrainPattern;
+  }
+
+  function resolveInkColor(color, adaptiveInk, mode) {
+    if (adaptiveInk) {
+      return mode === 'whiteboard' ? WHITEBOARD_INK : BLACKBOARD_INK;
+    }
+    return color || (mode === 'whiteboard' ? WHITEBOARD_INK : BLACKBOARD_INK);
+  }
+
+  function clampZoom(z) {
+    return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z));
+  }
+
+  function screenToWorld(sx, sy, camera) {
+    const cam = camera || callbacks.getPage().camera;
+    return {
+      x: (sx - cam.panX) / cam.zoom,
+      y: (sy - cam.panY) / cam.zoom
+    };
+  }
+
+  function worldToScreen(wx, wy, camera) {
+    const cam = camera || callbacks.getPage().camera;
+    return {
+      x: wx * cam.zoom + cam.panX,
+      y: wy * cam.zoom + cam.panY
+    };
+  }
+
+  function getEventStageCoords(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      sx: e.clientX - rect.left,
+      sy: e.clientY - rect.top
+    };
+  }
+
+  function drawBackground(targetCtx, w, h, page, camera) {
+    const mode = page.mode === 'whiteboard' ? 'whiteboard' : 'blackboard';
+    const bg = page.background || 'plain';
+    const zoom = camera.zoom || 1;
+
+    targetCtx.save();
+
+    if (mode === 'blackboard') {
+      const grad = targetCtx.createRadialGradient(w * 0.5, h * 0.45, Math.min(w, h) * 0.1, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
+      grad.addColorStop(0, '#193f2d');
+      grad.addColorStop(1, '#10291d');
+      targetCtx.fillStyle = grad;
+      targetCtx.fillRect(0, 0, w, h);
+
+      const grain = getChalkboardPattern(targetCtx);
+      if (grain) {
+        targetCtx.fillStyle = grain;
+        targetCtx.fillRect(0, 0, w, h);
+      }
+    } else {
+      targetCtx.fillStyle = '#fcfcfd';
+      targetCtx.fillRect(0, 0, w, h);
+    }
+
+    if (bg === 'plain') {
+      targetCtx.restore();
+      return;
+    }
+
+    // Visible world bounds
+    const left = -camera.panX / zoom;
+    const top = -camera.panY / zoom;
+    const right = (w - camera.panX) / zoom;
+    const bottom = (h - camera.panY) / zoom;
+
+    targetCtx.translate(camera.panX, camera.panY);
+    targetCtx.scale(zoom, zoom);
+
+    const pxLine = 1 / zoom;
+    const isDark = mode === 'blackboard';
+
+    if (bg === 'small-grid' || bg === 'large-grid') {
+      const step = bg === 'small-grid' ? 24 : 48;
+      // Avoid ultra-dense lines when zoomed far out
+      const effectiveStep = step * zoom < 6 ? step * 4 : step;
+      targetCtx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.095)' : 'rgba(148, 163, 184, 0.34)';
+      targetCtx.lineWidth = pxLine;
+      targetCtx.beginPath();
+
+      const startX = Math.floor(left / effectiveStep) * effectiveStep;
+      for (let x = startX; x <= right; x += effectiveStep) {
+        targetCtx.moveTo(x, top);
+        targetCtx.lineTo(x, bottom);
+      }
+      const startY = Math.floor(top / effectiveStep) * effectiveStep;
+      for (let y = startY; y <= bottom; y += effectiveStep) {
+        targetCtx.moveTo(left, y);
+        targetCtx.lineTo(right, y);
+      }
+      targetCtx.stroke();
+    } else if (bg === 'ruled') {
+      const step = 36;
+      const effectiveStep = step * zoom < 8 ? step * 2 : step;
+      targetCtx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(56, 189, 248, 0.35)';
+      targetCtx.lineWidth = pxLine;
+      targetCtx.beginPath();
+      const startY = Math.floor(top / effectiveStep) * effectiveStep;
+      for (let y = startY; y <= bottom; y += effectiveStep) {
+        targetCtx.moveTo(left, y);
+        targetCtx.lineTo(right, y);
+      }
+      targetCtx.stroke();
+
+      // Classic vertical notebook margin line
+      const marginX = 110;
+      if (marginX >= left - 4 && marginX <= right + 4) {
+        targetCtx.strokeStyle = isDark ? 'rgba(248, 113, 113, 0.34)' : 'rgba(239, 68, 68, 0.38)';
+        targetCtx.lineWidth = pxLine * 1.4;
+        targetCtx.beginPath();
+        targetCtx.moveTo(marginX, top);
+        targetCtx.lineTo(marginX, bottom);
+        targetCtx.stroke();
+      }
+    } else if (bg === 'dotted') {
+      const step = 28;
+      const effectiveStep = step * zoom < 8 ? step * 2 : step;
+      targetCtx.fillStyle = isDark ? 'rgba(255, 255, 255, 0.25)' : 'rgba(100, 116, 139, 0.45)';
+      const radius = Math.max(0.8 / zoom, 1.35);
+      const startX = Math.floor(left / effectiveStep) * effectiveStep;
+      const startY = Math.floor(top / effectiveStep) * effectiveStep;
+      for (let x = startX; x <= right; x += effectiveStep) {
+        for (let y = startY; y <= bottom; y += effectiveStep) {
+          targetCtx.beginPath();
+          targetCtx.arc(x, y, radius, 0, Math.PI * 2);
+          targetCtx.fill();
+        }
+      }
+    } else if (bg === 'graph') {
+      const minor = 20;
+      const major = 100;
+
+      if (minor * zoom >= 5) {
+        targetCtx.strokeStyle = isDark ? 'rgba(74, 222, 128, 0.08)' : 'rgba(14, 165, 233, 0.16)';
+        targetCtx.lineWidth = pxLine;
+        targetCtx.beginPath();
+        const startX = Math.floor(left / minor) * minor;
+        for (let x = startX; x <= right; x += minor) {
+          targetCtx.moveTo(x, top);
+          targetCtx.lineTo(x, bottom);
+        }
+        const startY = Math.floor(top / minor) * minor;
+        for (let y = startY; y <= bottom; y += minor) {
+          targetCtx.moveTo(left, y);
+          targetCtx.lineTo(right, y);
+        }
+        targetCtx.stroke();
+      }
+
+      targetCtx.strokeStyle = isDark ? 'rgba(74, 222, 128, 0.2)' : 'rgba(14, 165, 233, 0.38)';
+      targetCtx.lineWidth = pxLine * 1.35;
+      targetCtx.beginPath();
+      const startMX = Math.floor(left / major) * major;
+      for (let x = startMX; x <= right; x += major) {
+        targetCtx.moveTo(x, top);
+        targetCtx.lineTo(x, bottom);
+      }
+      const startMY = Math.floor(top / major) * major;
+      for (let y = startMY; y <= bottom; y += major) {
+        targetCtx.moveTo(left, y);
+        targetCtx.lineTo(right, y);
+      }
+      targetCtx.stroke();
+    }
+
+    targetCtx.restore();
+  }
+
+  function isBBoxVisible(bbox, left, top, right, bottom) {
+    if (!bbox) return true;
+    return bbox.maxX >= left && bbox.minX <= right && bbox.maxY >= top && bbox.minY <= bottom;
+  }
+
+  function renderInkObjects(targetCtx, w, h, page, camera, scratchCtx, pixelRatio) {
+    targetCtx.save();
+    targetCtx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    targetCtx.clearRect(0, 0, w, h);
+    targetCtx.translate(camera.panX, camera.panY);
+    targetCtx.scale(camera.zoom, camera.zoom);
+
+    const zoom = camera.zoom || 1;
+    const pad = 40 / zoom;
+    const left = -camera.panX / zoom - pad;
+    const top = -camera.panY / zoom - pad;
+    const right = (w - camera.panX) / zoom + pad;
+    const bottom = (h - camera.panY) / zoom + pad;
+
+    const mode = page.mode;
+    const objects = page.objects || [];
+
+    for (let i = 0; i < objects.length; i++) {
+      const obj = objects[i];
+      if (!isBBoxVisible(obj.bbox, left, top, right, bottom)) continue;
+      if (obj.type === 'stroke') {
+        if (obj.tool === 'highlighter' || (obj.opacity < 0.99 && obj.tool !== 'eraser')) {
+          // Render uniform translucent strokes cleanly via scratch canvas to prevent joint blotches
+          if (scratchCtx) {
+            renderStrokeIsolated(targetCtx, obj, mode, w, h, camera, scratchCtx, pixelRatio);
+          } else {
+            SmartBoard.DrawingTools.renderStroke(targetCtx, obj, mode);
+          }
+        } else {
+          SmartBoard.DrawingTools.renderStroke(targetCtx, obj, mode);
+        }
+      } else if (obj.type === 'shape') {
+        SmartBoard.Shapes.renderShape(targetCtx, obj, mode);
+      } else if (obj.type === 'geometry' && SmartBoard.Geometry) {
+        SmartBoard.Geometry.renderGeometry(targetCtx, obj, mode);
+      }
+    }
+
+    targetCtx.restore();
+  }
+
+  function renderStrokeIsolated(destCtx, obj, mode, w, h, camera, scratchCtx, pixelRatio) {
+    scratchCtx.save();
+    scratchCtx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    scratchCtx.clearRect(0, 0, w, h);
+    scratchCtx.translate(camera.panX, camera.panY);
+    scratchCtx.scale(camera.zoom, camera.zoom);
+    SmartBoard.DrawingTools.renderStroke(scratchCtx, obj, mode, true);
+    scratchCtx.restore();
+
+    destCtx.save();
+    destCtx.setTransform(1, 0, 0, 1, 0, 0);
+    const baseAlpha = obj.tool === 'highlighter' ? 0.34 * (obj.opacity ?? 1) : (obj.opacity ?? 1);
+    destCtx.globalAlpha = baseAlpha;
+    destCtx.drawImage(scratchCtx.canvas, 0, 0);
+    destCtx.restore();
+  }
+
+  function renderTextObjects(targetCtx, page, editingObjectId, cullBounds = null) {
+    const objects = page.objects || [];
+    for (let i = 0; i < objects.length; i++) {
+      const obj = objects[i];
+      if (obj.type === 'text' && obj.id !== editingObjectId) {
+        if (cullBounds && !isBBoxVisible(obj.bbox, cullBounds.left, cullBounds.top, cullBounds.right, cullBounds.bottom)) {
+          continue;
+        }
+        SmartBoard.TextTools.renderTextObject(targetCtx, obj, page.mode);
+      }
+    }
+  }
+
+  function renderSelectionOutline(targetCtx, obj, camera, page) {
+    if (!obj || !obj.bbox) return;
+    const pad = 6 / camera.zoom;
+    const b = obj.bbox;
+    const x = b.minX - pad;
+    const y = b.minY - pad;
+    const w = b.maxX - b.minX + pad * 2;
+    const h = b.maxY - b.minY + pad * 2;
+
+    targetCtx.save();
+    targetCtx.strokeStyle = '#38bdf8';
+    targetCtx.lineWidth = 1.6 / camera.zoom;
+    targetCtx.setLineDash([5 / camera.zoom, 4 / camera.zoom]);
+    targetCtx.strokeRect(x, y, w, h);
+    targetCtx.setLineDash([]);
+
+    // Corner handles
+    const hs = 6 / camera.zoom;
+    targetCtx.fillStyle = '#38bdf8';
+    const corners = [
+      [x, y],
+      [x + w, y],
+      [x, y + h],
+      [x + w, y + h]
+    ];
+    for (const [cx, cy] of corners) {
+      targetCtx.fillRect(cx - hs / 2, cy - hs / 2, hs, hs);
+    }
+    if (obj.type === 'geometry' && SmartBoard.Geometry) {
+      SmartBoard.Geometry.renderSelectionHandles(targetCtx, obj, camera.zoom);
+    }
+    targetCtx.restore();
+  }
+
+  function render() {
+    renderRequested = false;
+    if (!canvas || !ctx) return;
+
+    const page = callbacks.getPage();
+    if (!page) return;
+    const camera = page.camera;
+
+    if (inkDirty) {
+      renderInkObjects(inkCtx, viewWidth, viewHeight, page, camera, activeStrokeCtx, dpr);
+      inkCacheCam = { panX: camera.panX, panY: camera.panY, zoom: camera.zoom };
+      inkDirty = false;
+    }
+
+    // 1. Background (never erased)
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawBackground(ctx, viewWidth, viewHeight, page, camera);
+
+    // 2. Cached committed ink + shapes (blitted smoothly with relative transform during active pan/zoom)
+    const relScale = camera.zoom / (inkCacheCam.zoom || 1);
+    const relTx = (camera.panX - inkCacheCam.panX * relScale) * dpr;
+    const relTy = (camera.panY - inkCacheCam.panY * relScale) * dpr;
+
+    ctx.save();
+    ctx.setTransform(relScale, 0, 0, relScale, relTx, relTy);
+    ctx.drawImage(inkCanvas, 0, 0);
+    ctx.restore();
+
+    // 3. Active freehand stroke or live shape preview
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const activeStroke = SmartBoard.DrawingTools.getActiveStroke();
+    if (activeStroke) {
+      if (activeStroke.tool === 'eraser') {
+        // Incremental O(1) eraser preview onto cached inkCanvas
+        inkCtx.save();
+        inkCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        inkCtx.translate(camera.panX, camera.panY);
+        inkCtx.scale(camera.zoom, camera.zoom);
+        SmartBoard.DrawingTools.renderLastEraserSegment(inkCtx, activeStroke);
+        inkCtx.restore();
+        // Re-draw background + updated inkCanvas cleanly
+        drawBackground(ctx, viewWidth, viewHeight, page, camera);
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(inkCanvas, 0, 0);
+        ctx.restore();
+      } else if (activeStroke.tool === 'highlighter' || activeStroke.opacity < 0.99) {
+        activeStrokeCtx.save();
+        activeStrokeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        activeStrokeCtx.clearRect(0, 0, viewWidth, viewHeight);
+        activeStrokeCtx.translate(camera.panX, camera.panY);
+        activeStrokeCtx.scale(camera.zoom, camera.zoom);
+        SmartBoard.DrawingTools.renderStroke(activeStrokeCtx, activeStroke, page.mode, true);
+        activeStrokeCtx.restore();
+
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = activeStroke.tool === 'highlighter'
+          ? 0.34 * (activeStroke.opacity ?? 1)
+          : (activeStroke.opacity ?? 1);
+        ctx.drawImage(activeStrokeCanvas, 0, 0);
+        ctx.restore();
+      } else {
+        ctx.save();
+        ctx.translate(camera.panX, camera.panY);
+        ctx.scale(camera.zoom, camera.zoom);
+        SmartBoard.DrawingTools.renderStroke(ctx, activeStroke, page.mode);
+        ctx.restore();
+      }
+    }
+
+    const activeShape = SmartBoard.Shapes.getActiveShape();
+    if (activeShape) {
+      ctx.save();
+      ctx.translate(camera.panX, camera.panY);
+      ctx.scale(camera.zoom, camera.zoom);
+      SmartBoard.Shapes.renderShape(ctx, activeShape, page.mode, true);
+      ctx.restore();
+    }
+
+    const activeGeom = SmartBoard.Geometry ? SmartBoard.Geometry.getActiveGeometry() : null;
+    if (activeGeom) {
+      ctx.save();
+      ctx.translate(camera.panX, camera.panY);
+      ctx.scale(camera.zoom, camera.zoom);
+      SmartBoard.Geometry.renderGeometry(ctx, activeGeom, page.mode);
+      ctx.restore();
+    }
+
+    // 4. Vector Text & Math Objects + Selection Outline
+    ctx.save();
+    ctx.translate(camera.panX, camera.panY);
+    ctx.scale(camera.zoom, camera.zoom);
+    const editingId = SmartBoard.TextTools.getEditingObjectId();
+    const tPad = 60 / (camera.zoom || 1);
+    renderTextObjects(ctx, page, editingId, {
+      left: -camera.panX / (camera.zoom || 1) - tPad,
+      top: -camera.panY / (camera.zoom || 1) - tPad,
+      right: (viewWidth - camera.panX) / (camera.zoom || 1) + tPad,
+      bottom: (viewHeight - camera.panY) / (camera.zoom || 1) + tPad
+    });
+
+    const selectedId = callbacks.getSelectedObjectId();
+    if (selectedId) {
+      const selObj = page.objects.find((o) => o.id === selectedId);
+      if (selObj) {
+        renderSelectionOutline(ctx, selObj, camera, page);
+      }
+    }
+    ctx.restore();
+
+    // 4.5 Interactive Geometry Instruments (world-space overlay with zoom-invariant handles)
+    if (SmartBoard.Instruments) {
+      SmartBoard.Instruments.render(ctx, page, camera);
+    }
+
+    // 5. Eraser cursor preview (Circle or Square, visually distinct for Area vs Stroke mode)
+    const currentTool = callbacks.getTool();
+    if (currentTool === 'eraser' && hoverScreenPos && gestureMode !== 'pan' && gestureMode !== 'pinch') {
+      const eraserScreenSize = Math.max(5, callbacks.getEraserSize() * camera.zoom);
+      const eraserHalf = eraserScreenSize / 2;
+      const eraserShape = callbacks.getEraserShape ? callbacks.getEraserShape() : 'circle';
+      const eraserMode = callbacks.getEraserMode ? callbacks.getEraserMode() : 'area';
+
+      ctx.save();
+      ctx.strokeStyle = page.mode === 'whiteboard' ? 'rgba(15, 23, 42, 0.72)' : 'rgba(255, 255, 255, 0.82)';
+      ctx.lineWidth = 1.6;
+      if (eraserMode === 'stroke') {
+        ctx.setLineDash([4, 3]);
+        ctx.fillStyle = page.mode === 'whiteboard' ? 'rgba(239, 68, 68, 0.08)' : 'rgba(248, 113, 113, 0.12)';
+      } else {
+        ctx.fillStyle = page.mode === 'whiteboard' ? 'rgba(15, 23, 42, 0.05)' : 'rgba(255, 255, 255, 0.06)';
+      }
+
+      ctx.beginPath();
+      if (eraserShape === 'square') {
+        ctx.rect(hoverScreenPos.x - eraserHalf, hoverScreenPos.y - eraserHalf, eraserScreenSize, eraserScreenSize);
+      } else {
+        ctx.arc(hoverScreenPos.x, hoverScreenPos.y, Math.max(2.5, eraserHalf), 0, Math.PI * 2);
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      // Subtle crosshair dot in Stroke Eraser mode so Area vs Stroke is clear at a glance
+      if (eraserMode === 'stroke') {
+        ctx.setLineDash([]);
+        ctx.strokeStyle = '#f87171';
+        ctx.lineWidth = 1.4;
+        const c = 4;
+        ctx.beginPath();
+        ctx.moveTo(hoverScreenPos.x - c, hoverScreenPos.y - c);
+        ctx.lineTo(hoverScreenPos.x + c, hoverScreenPos.y + c);
+        ctx.moveTo(hoverScreenPos.x + c, hoverScreenPos.y - c);
+        ctx.lineTo(hoverScreenPos.x - c, hoverScreenPos.y + c);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  function requestRender() {
+    if (!renderRequested) {
+      renderRequested = true;
+      global.requestAnimationFrame(render);
+    }
+  }
+
+  function markInkDirty() {
+    if (inkRebuildTimer) {
+      clearTimeout(inkRebuildTimer);
+      inkRebuildTimer = null;
+    }
+    inkDirty = true;
+    requestRender();
+  }
+
+  function scheduleInkRebuild() {
+    if (inkRebuildTimer) clearTimeout(inkRebuildTimer);
+    inkRebuildTimer = setTimeout(() => {
+      inkRebuildTimer = null;
+      inkDirty = true;
+      requestRender();
+    }, 95);
+  }
+
+  /**
+   * Renders any page cleanly onto an arbitrary Canvas2D context (for thumbnails & PNG/PDF exports).
+   */
+  function renderPageToContext(targetCtx, width, height, page, cameraOverride, pixelRatio = 1) {
+    const cam = cameraOverride || page.camera || { panX: 0, panY: 0, zoom: 1 };
+    targetCtx.save();
+    targetCtx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    drawBackground(targetCtx, width, height, page, cam);
+
+    // Offscreen ink layer so eraser destination-out NEVER touches the background
+    const offInk = document.createElement('canvas');
+    offInk.width = Math.max(1, Math.round(width * pixelRatio));
+    offInk.height = Math.max(1, Math.round(height * pixelRatio));
+    const offInkCtx = offInk.getContext('2d');
+
+    const offScratch = document.createElement('canvas');
+    offScratch.width = offInk.width;
+    offScratch.height = offInk.height;
+    const offScratchCtx = offScratch.getContext('2d');
+
+    renderInkObjects(offInkCtx, width, height, page, cam, offScratchCtx, pixelRatio);
+
+    targetCtx.setTransform(1, 0, 0, 1, 0, 0);
+    targetCtx.drawImage(offInk, 0, 0);
+
+    targetCtx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    targetCtx.translate(cam.panX, cam.panY);
+    targetCtx.scale(cam.zoom, cam.zoom);
+    renderTextObjects(targetCtx, page, null);
+    targetCtx.restore();
+  }
+
+  function getContentBounds(page) {
+    const objects = page.objects || [];
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    let hasVisible = false;
+
+    for (const obj of objects) {
+      if (obj.type === 'stroke' && obj.tool === 'eraser') continue;
+      const b = obj.bbox;
+      if (!b) continue;
+      hasVisible = true;
+      if (b.minX < minX) minX = b.minX;
+      if (b.minY < minY) minY = b.minY;
+      if (b.maxX > maxX) maxX = b.maxX;
+      if (b.maxY > maxY) maxY = b.maxY;
+    }
+
+    if (!hasVisible) return null;
+    return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY };
+  }
+
+  function zoomBy(factor, anchorX, anchorY) {
+    const page = callbacks.getPage();
+    if (!page) return;
+    const cam = page.camera;
+    const ax = anchorX ?? viewWidth / 2;
+    const ay = anchorY ?? viewHeight / 2;
+
+    const oldZoom = cam.zoom;
+    const newZoom = clampZoom(oldZoom * factor);
+    if (Math.abs(newZoom - oldZoom) < 0.0001) return;
+
+    const wx = (ax - cam.panX) / oldZoom;
+    const wy = (ay - cam.panY) / oldZoom;
+    cam.zoom = newZoom;
+    cam.panX = ax - wx * newZoom;
+    cam.panY = ay - wy * newZoom;
+
+    inkDirty = true;
+    requestRender();
+    callbacks.onCameraChange(cam);
+  }
+
+  function resetZoom() {
+    const page = callbacks.getPage();
+    if (!page) return;
+    page.camera = { panX: 0, panY: 0, zoom: 1 };
+    inkDirty = true;
+    requestRender();
+    callbacks.onCameraChange(page.camera);
+  }
+
+  function fitToScreen() {
+    const page = callbacks.getPage();
+    if (!page) return;
+    const bounds = getContentBounds(page);
+    if (!bounds) {
+      resetZoom();
+      return;
+    }
+
+    const padding = 48;
+    const availW = Math.max(120, viewWidth - padding * 2);
+    const availH = Math.max(120, viewHeight - padding * 2);
+    const bw = Math.max(40, bounds.width);
+    const bh = Math.max(40, bounds.height);
+    const zoom = clampZoom(Math.min(availW / bw, availH / bh, 2.2));
+    const cx = bounds.minX + bounds.width / 2;
+    const cy = bounds.minY + bounds.height / 2;
+
+    page.camera = {
+      zoom,
+      panX: viewWidth / 2 - cx * zoom,
+      panY: viewHeight / 2 - cy * zoom
+    };
+    inkDirty = true;
+    requestRender();
+    callbacks.onCameraChange(page.camera);
+  }
+
+  function hitTestObject(page, wx, wy) {
+    const objects = page.objects || [];
+    const tol = 8 / (page.camera?.zoom || 1);
+
+    for (let i = objects.length - 1; i >= 0; i--) {
+      const obj = objects[i];
+      if (obj.type === 'stroke' && obj.tool === 'eraser') continue;
+      const b = obj.bbox;
+      if (!b) continue;
+      if (wx >= b.minX - tol && wx <= b.maxX + tol && wy >= b.minY - tol && wy <= b.maxY + tol) {
+        if (obj.type === 'text') return obj;
+        if (obj.type === 'shape') {
+          if (SmartBoard.Shapes.hitTest(obj, wx, wy, tol)) return obj;
+        } else if (obj.type === 'geometry' && SmartBoard.Geometry) {
+          if (SmartBoard.Geometry.hitTest(obj, wx, wy, tol)) return obj;
+        } else if (obj.type === 'stroke') {
+          if (SmartBoard.DrawingTools.hitTest(obj, wx, wy, tol)) return obj;
+        }
+      }
+    }
+    return null;
+  }
+
+  function translateObject(obj, dx, dy) {
+    if (obj.type === 'text') {
+      return {
+        ...obj,
+        x: obj.x + dx,
+        y: obj.y + dy,
+        bbox: {
+          minX: obj.bbox.minX + dx,
+          minY: obj.bbox.minY + dy,
+          maxX: obj.bbox.maxX + dx,
+          maxY: obj.bbox.maxY + dy
+        }
+      };
+    }
+    if (obj.type === 'shape') {
+      const moved = {
+        ...obj,
+        x1: obj.x1 + dx,
+        y1: obj.y1 + dy,
+        x2: obj.x2 + dx,
+        y2: obj.y2 + dy,
+        cx: obj.cx !== undefined ? obj.cx + dx : undefined,
+        cy: obj.cy !== undefined ? obj.cy + dy : undefined,
+        points: obj.points ? obj.points.map((p) => ({ x: p.x + dx, y: p.y + dy })) : null
+      };
+      moved.bbox = SmartBoard.Shapes.computeBBox(moved);
+      return moved;
+    }
+    if (obj.type === 'geometry' && SmartBoard.Geometry) {
+      return SmartBoard.Geometry.translateGeometry(obj, dx, dy);
+    }
+    if (obj.type === 'stroke') {
+      const moved = {
+        ...obj,
+        points: obj.points.map((p) => ({ x: p.x + dx, y: p.y + dy, p: p.p }))
+      };
+      moved.bbox = SmartBoard.DrawingTools.computeBBox(moved);
+      return moved;
+    }
+    return obj;
+  }
+
+  function resize() {
+    if (!canvas || !stage) return;
+    const rect = stage.getBoundingClientRect();
+    const w = Math.max(1, Math.floor(rect.width));
+    const h = Math.max(1, Math.floor(rect.height));
+    const nextDpr = Math.min(global.devicePixelRatio || 1, 2.5);
+
+    viewWidth = w;
+    viewHeight = h;
+    dpr = nextDpr;
+
+    const pxW = Math.round(w * dpr);
+    const pxH = Math.round(h * dpr);
+
+    if (canvas.width !== pxW || canvas.height !== pxH) {
+      canvas.width = pxW;
+      canvas.height = pxH;
+      inkCanvas.width = pxW;
+      inkCanvas.height = pxH;
+      activeStrokeCanvas.width = pxW;
+      activeStrokeCanvas.height = pxH;
+      inkDirty = true;
+    }
+
+    requestRender();
+  }
+
+  function eraseWholeStrokesAt(page, wx, wy) {
+    const eraserSize = callbacks.getEraserSize();
+    const eraserShape = callbacks.getEraserShape ? callbacks.getEraserShape() : 'circle';
+    const zoom = page.camera?.zoom || 1;
+    const objects = page.objects || [];
+
+    // Check top-most matching stroke or freehand-shape at (wx, wy)
+    for (let i = objects.length - 1; i >= 0; i--) {
+      const obj = objects[i];
+      const isErasableStroke =
+        (obj.type === 'stroke' && obj.tool !== 'eraser') ||
+        (obj.type === 'shape' && obj.shape === 'freehand-shape');
+      if (!isErasableStroke) continue;
+
+      if (SmartBoard.DrawingTools.hitTestForEraser(obj, wx, wy, eraserSize, eraserShape, zoom)) {
+        if (strokeEraseState && !strokeEraseState.snapshotPushed) {
+          callbacks.pushUndoSnapshot();
+          strokeEraseState.snapshotPushed = true;
+        }
+        objects.splice(i, 1);
+        if (callbacks.getSelectedObjectId() === obj.id) {
+          callbacks.setSelectedObjectId(null);
+        }
+        if (strokeEraseState) {
+          strokeEraseState.removedAny = true;
+        }
+        inkDirty = true;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function sweepStrokeEraser(page, x0, y0, x1, y1) {
+    const eraserSize = callbacks.getEraserSize();
+    const dist = Math.hypot(x1 - x0, y1 - y0);
+    const step = Math.max(2, eraserSize * 0.3);
+    const steps = Math.max(1, Math.ceil(dist / step));
+    let anyRemoved = false;
+    for (let s = 0; s <= steps; s++) {
+      const t = steps === 0 ? 1 : s / steps;
+      const wx = x0 + (x1 - x0) * t;
+      const wy = y0 + (y1 - y0) * t;
+      while (eraseWholeStrokesAt(page, wx, wy)) {
+        anyRemoved = true;
+        // On a single static click without drag, remove only the topmost stroke at that point
+        if (dist < 1) break;
+      }
+    }
+    return anyRemoved;
+  }
+
+  function handlePointerDown(e) {
+    // Ignore if interacting with UI overlay
+    if (e.target !== canvas) return;
+
+    // Ensure ink cache matches current camera before starting any new stroke/eraser
+    if (inkRebuildTimer) {
+      clearTimeout(inkRebuildTimer);
+      inkRebuildTimer = null;
+      inkDirty = true;
+      render();
+    }
+
+    // Palm rejection: if active stylus pen is in contact, ignore simultaneous touch events
+    if (e.pointerType === 'pen') {
+      activePenPointerId = e.pointerId;
+    } else if (e.pointerType === 'touch' && activePenPointerId !== null) {
+      return;
+    }
+
+    const { sx, sy } = getEventStageCoords(e);
+    hoverScreenPos = { x: sx, y: sy };
+    activePointers.set(e.pointerId, { sx, sy, type: e.pointerType });
+
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch (_err) {
+      // Safe fallback if pointer capture unavailable
+    }
+
+    // Two-finger pinch-to-zoom & pan on touch devices
+    if (activePointers.size === 2) {
+      // Cancel any stray accidental 1-finger stroke that just began before 2nd finger landed
+      if (gestureMode === 'stroke-erase') {
+        strokeEraseState = null;
+      }
+      if (gestureMode === 'edit-geometry') {
+        editGeomState = null;
+      }
+      if (gestureMode === 'tool') {
+        SmartBoard.DrawingTools.cancelStroke();
+        SmartBoard.Shapes.cancelShape();
+        if (SmartBoard.Geometry) SmartBoard.Geometry.cancelGeometry();
+        inkDirty = true;
+      }
+
+      const pts = Array.from(activePointers.values());
+      const cx = (pts[0].sx + pts[1].sx) / 2;
+      const cy = (pts[0].sy + pts[1].sy) / 2;
+      const dist = Math.hypot(pts[1].sx - pts[0].sx, pts[1].sy - pts[0].sy) || 1;
+      const cam = callbacks.getPage().camera;
+
+      gestureMode = 'pinch';
+      pinchStart = {
+        dist,
+        cx,
+        cy,
+        zoom: cam.zoom,
+        panX: cam.panX,
+        panY: cam.panY
+      };
+      requestRender();
+      return;
+    }
+
+    if (activePointers.size > 2) return;
+
+    const tool = callbacks.getTool();
+    const isPanRequest = e.button === 1 || spacePanHeld || tool === 'pan';
+
+    if (isPanRequest) {
+      const cam = callbacks.getPage().camera;
+      gestureMode = 'pan';
+      stage.classList.add('panning');
+      panStart = { sx, sy, panX: cam.panX, panY: cam.panY };
+      return;
+    }
+
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+
+    const page = callbacks.getPage();
+    const world = screenToWorld(sx, sy, page.camera);
+
+    // Check interactive geometry instruments first (handles & bodies prevent accidental ink while positioning)
+    if (SmartBoard.Instruments && SmartBoard.Instruments.handlePointerDown(world.x, world.y, page.camera)) {
+      gestureMode = 'instrument';
+      requestRender();
+      return;
+    }
+
+    if (tool === 'select') {
+      const currentSelId = callbacks.getSelectedObjectId();
+      if (currentSelId && SmartBoard.Geometry) {
+        const currentSel = page.objects.find((o) => o.id === currentSelId);
+        if (currentSel && currentSel.type === 'geometry') {
+          const handleHit = SmartBoard.Geometry.hitTestHandle(currentSel, world.x, world.y, page.camera.zoom);
+          if (handleHit) {
+            callbacks.pushUndoSnapshot();
+            editGeomState = {
+              id: currentSel.id,
+              origObj: currentSel,
+              handle: handleHit,
+              moved: false
+            };
+            gestureMode = 'edit-geometry';
+            requestRender();
+            return;
+          }
+        }
+      }
+      const hit = hitTestObject(page, world.x, world.y);
+      if (hit) {
+        callbacks.setSelectedObjectId(hit.id);
+        callbacks.pushUndoSnapshot();
+        dragObjState = {
+          id: hit.id,
+          startWorldX: world.x,
+          startWorldY: world.y,
+          lastWorldX: world.x,
+          lastWorldY: world.y,
+          moved: false
+        };
+        gestureMode = 'drag-object';
+      } else {
+        callbacks.setSelectedObjectId(null);
+      }
+      requestRender();
+      return;
+    }
+
+    if (tool === 'text') {
+      const hit = hitTestObject(page, world.x, world.y);
+      if (hit && hit.type === 'text') {
+        callbacks.setSelectedObjectId(hit.id);
+        SmartBoard.TextTools.openEditorForObject(hit);
+      } else {
+        SmartBoard.TextTools.openEditorAt(world.x, world.y);
+      }
+      return;
+    }
+
+    if (tool === 'shape') {
+      gestureMode = 'tool';
+      const shapeCfg = callbacks.getShapeConfig(page.mode);
+      activeSnapEdge = shapeCfg.shape === 'line' && SmartBoard.Instruments
+        ? SmartBoard.Instruments.findSnapEdge(world.x, world.y, page.camera.zoom)
+        : null;
+      const sxw = activeSnapEdge ? activeSnapEdge.projX : world.x;
+      const syw = activeSnapEdge ? activeSnapEdge.projY : world.y;
+      SmartBoard.Shapes.startShape(sxw, syw, shapeCfg);
+      requestRender();
+      return;
+    }
+
+    if (tool === 'geometry' && SmartBoard.Geometry) {
+      gestureMode = 'tool';
+      SmartBoard.Geometry.startGeometry(world.x, world.y, callbacks.getGeometryConfig(page.mode), page);
+      requestRender();
+      return;
+    }
+
+    if (tool === 'eraser' && callbacks.getEraserMode && callbacks.getEraserMode() === 'stroke') {
+      gestureMode = 'stroke-erase';
+      strokeEraseState = {
+        snapshotPushed: false,
+        removedAny: false,
+        lastWorldX: world.x,
+        lastWorldY: world.y
+      };
+      eraseWholeStrokesAt(page, world.x, world.y);
+      requestRender();
+      return;
+    }
+
+    // Freehand tools: pen, chalk, pencil, highlighter, area eraser
+    gestureMode = 'tool';
+    activeSnapEdge = (tool !== 'eraser' && SmartBoard.Instruments)
+      ? SmartBoard.Instruments.findSnapEdge(world.x, world.y, page.camera.zoom)
+      : null;
+    const startX = activeSnapEdge ? activeSnapEdge.projX : world.x;
+    const startY = activeSnapEdge ? activeSnapEdge.projY : world.y;
+    const initPressure = e.pointerType === 'pen' ? (e.pressure > 0 ? e.pressure : 0.5) : 0.5;
+    SmartBoard.DrawingTools.startStroke(
+      tool,
+      startX,
+      startY,
+      initPressure,
+      callbacks.getBrushConfig(tool, page.mode)
+    );
+    requestRender();
+  }
+
+  function handlePointerMove(e) {
+    const { sx, sy } = getEventStageCoords(e);
+    hoverScreenPos = { x: sx, y: sy };
+
+    if (activePointers.has(e.pointerId)) {
+      activePointers.set(e.pointerId, { sx, sy, type: e.pointerType });
+    }
+
+    if (gestureMode === 'pinch' && activePointers.size >= 2 && pinchStart) {
+      const pts = Array.from(activePointers.values());
+      const cx = (pts[0].sx + pts[1].sx) / 2;
+      const cy = (pts[0].sy + pts[1].sy) / 2;
+      const dist = Math.hypot(pts[1].sx - pts[0].sx, pts[1].sy - pts[0].sy) || 1;
+      const page = callbacks.getPage();
+      const newZoom = clampZoom(pinchStart.zoom * (dist / pinchStart.dist));
+      const wx = (pinchStart.cx - pinchStart.panX) / pinchStart.zoom;
+      const wy = (pinchStart.cy - pinchStart.panY) / pinchStart.zoom;
+
+      page.camera.zoom = newZoom;
+      page.camera.panX = cx - wx * newZoom;
+      page.camera.panY = cy - wy * newZoom;
+      requestRender();
+      callbacks.onCameraChange(page.camera);
+      return;
+    }
+
+    if (gestureMode === 'pan' && panStart) {
+      const page = callbacks.getPage();
+      page.camera.panX = panStart.panX + (sx - panStart.sx);
+      page.camera.panY = panStart.panY + (sy - panStart.sy);
+      requestRender();
+      return;
+    }
+
+    const page = callbacks.getPage();
+    const world = screenToWorld(sx, sy, page.camera);
+
+    if (gestureMode === 'instrument' && SmartBoard.Instruments) {
+      SmartBoard.Instruments.handlePointerMove(world.x, world.y, page.camera, e.shiftKey);
+      return;
+    }
+
+    if (gestureMode === 'edit-geometry' && editGeomState && SmartBoard.Geometry) {
+      const idx = page.objects.findIndex((o) => o.id === editGeomState.id);
+      if (idx !== -1) {
+        editGeomState.moved = true;
+        page.objects[idx] = SmartBoard.Geometry.applyHandleDrag(
+          editGeomState.origObj,
+          editGeomState.handle,
+          world.x,
+          world.y,
+          e.shiftKey
+        );
+        inkDirty = true;
+        if (callbacks.onSelectionMutated) callbacks.onSelectionMutated();
+        requestRender();
+      }
+      return;
+    }
+
+    if (gestureMode === 'drag-object' && dragObjState) {
+      const dx = world.x - dragObjState.lastWorldX;
+      const dy = world.y - dragObjState.lastWorldY;
+      if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) {
+        dragObjState.moved = true;
+        dragObjState.lastWorldX = world.x;
+        dragObjState.lastWorldY = world.y;
+        const idx = page.objects.findIndex((o) => o.id === dragObjState.id);
+        if (idx !== -1) {
+          page.objects[idx] = translateObject(page.objects[idx], dx, dy);
+          if (page.objects[idx].type !== 'text') {
+            inkDirty = true;
+          }
+          requestRender();
+        }
+      }
+      return;
+    }
+
+    if (gestureMode === 'stroke-erase' && strokeEraseState) {
+      sweepStrokeEraser(page, strokeEraseState.lastWorldX, strokeEraseState.lastWorldY, world.x, world.y);
+      strokeEraseState.lastWorldX = world.x;
+      strokeEraseState.lastWorldY = world.y;
+      requestRender();
+      return;
+    }
+
+    if (gestureMode === 'tool') {
+      const tool = callbacks.getTool();
+      let wx = world.x;
+      let wy = world.y;
+      if (activeSnapEdge && SmartBoard.Instruments) {
+        const snapped = SmartBoard.Instruments.projectPointToSnapEdge(wx, wy, activeSnapEdge);
+        wx = snapped.projX;
+        wy = snapped.projY;
+      }
+      if (tool === 'shape') {
+        SmartBoard.Shapes.updateShape(wx, wy, e.shiftKey);
+      } else if (tool === 'geometry' && SmartBoard.Geometry) {
+        SmartBoard.Geometry.updateGeometry(wx, wy, e.shiftKey);
+      } else {
+        const movePressure = e.pointerType === 'pen' ? (e.pressure > 0 ? e.pressure : 0.5) : 0.5;
+        SmartBoard.DrawingTools.moveStroke(
+          wx,
+          wy,
+          movePressure,
+          page.camera.zoom
+        );
+      }
+      requestRender();
+      return;
+    }
+
+    if (SmartBoard.Instruments && SmartBoard.Instruments.getVisibleIds().length > 0) {
+      SmartBoard.Instruments.handlePointerMove(world.x, world.y, page.camera, e.shiftKey);
+    }
+
+    if (callbacks.getTool() === 'eraser') {
+      requestRender();
+    }
+  }
+
+  function handlePointerUpOrCancel(e) {
+    if (e.pointerId === activePenPointerId) {
+      activePenPointerId = null;
+    }
+    activePointers.delete(e.pointerId);
+    if (e.pointerType === 'touch') {
+      hoverScreenPos = null;
+    }
+
+    try {
+      if (canvas.hasPointerCapture(e.pointerId)) {
+        canvas.releasePointerCapture(e.pointerId);
+      }
+    } catch (_err) {
+      // Ignore
+    }
+
+    if (gestureMode === 'pinch') {
+      if (activePointers.size < 2) {
+        gestureMode = 'none';
+        pinchStart = null;
+        markInkDirty();
+        callbacks.scheduleAutoSave();
+      }
+      return;
+    }
+
+    if (gestureMode === 'instrument') {
+      if (SmartBoard.Instruments) {
+        SmartBoard.Instruments.handlePointerUp();
+      }
+      gestureMode = 'none';
+      inkDirty = true;
+      requestRender();
+      return;
+    }
+
+    if (gestureMode === 'pan') {
+      gestureMode = 'none';
+      panStart = null;
+      stage.classList.remove('panning');
+      markInkDirty();
+      callbacks.scheduleAutoSave();
+      return;
+    }
+
+    if (gestureMode === 'edit-geometry') {
+      if (editGeomState && !editGeomState.moved) {
+        callbacks.discardLastUndoSnapshot();
+      } else if (editGeomState && editGeomState.moved) {
+        markInkDirty();
+        if (callbacks.onSelectionMutated) callbacks.onSelectionMutated();
+        callbacks.scheduleAutoSave();
+      }
+      editGeomState = null;
+      gestureMode = 'none';
+      requestRender();
+      return;
+    }
+
+    if (gestureMode === 'drag-object') {
+      if (dragObjState && !dragObjState.moved) {
+        // Revert unused undo snapshot if object wasn't actually dragged
+        callbacks.discardLastUndoSnapshot();
+      } else if (dragObjState && dragObjState.moved) {
+        callbacks.scheduleAutoSave();
+      }
+      dragObjState = null;
+      gestureMode = 'none';
+      requestRender();
+      return;
+    }
+
+    if (gestureMode === 'stroke-erase') {
+      if (strokeEraseState && strokeEraseState.removedAny) {
+        markInkDirty();
+        callbacks.scheduleAutoSave();
+      }
+      strokeEraseState = null;
+      gestureMode = 'none';
+      requestRender();
+      return;
+    }
+
+    if (gestureMode === 'tool') {
+      const tool = callbacks.getTool();
+      if (tool === 'shape') {
+        const finishedShape = SmartBoard.Shapes.finishShape();
+        if (finishedShape) {
+          callbacks.commitObject(finishedShape);
+        }
+      } else if (tool === 'geometry' && SmartBoard.Geometry) {
+        const finishedGeom = SmartBoard.Geometry.finishGeometry();
+        if (finishedGeom) {
+          callbacks.commitObject(finishedGeom);
+        }
+      } else {
+        const finishedStroke = SmartBoard.DrawingTools.finishStroke();
+        if (finishedStroke) {
+          callbacks.commitObject(finishedStroke);
+        }
+      }
+      activeSnapEdge = null;
+      gestureMode = 'none';
+      inkDirty = true;
+      requestRender();
+    }
+  }
+
+  function handleDoubleClick(e) {
+    if (e.target !== canvas) return;
+    const { sx, sy } = getEventStageCoords(e);
+    const page = callbacks.getPage();
+    const world = screenToWorld(sx, sy, page.camera);
+    const hit = hitTestObject(page, world.x, world.y);
+    if (hit && hit.type === 'text') {
+      callbacks.setSelectedObjectId(hit.id);
+      SmartBoard.TextTools.openEditorForObject(hit);
+    }
+  }
+
+  function handleWheel(e) {
+    e.preventDefault();
+    const { sx, sy } = getEventStageCoords(e);
+
+    if (e.ctrlKey || !e.shiftKey) {
+      const page = callbacks.getPage();
+      if (!page) return;
+      const cam = page.camera;
+      const factor = Math.max(0.78, Math.min(1.28, Math.exp(-e.deltaY * 0.0022)));
+      const oldZoom = cam.zoom;
+      const newZoom = clampZoom(oldZoom * factor);
+      if (Math.abs(newZoom - oldZoom) < 0.0001) return;
+
+      const wx = (sx - cam.panX) / oldZoom;
+      const wy = (sy - cam.panY) / oldZoom;
+      cam.zoom = newZoom;
+      cam.panX = sx - wx * newZoom;
+      cam.panY = sy - wy * newZoom;
+
+      requestRender();
+      scheduleInkRebuild();
+      callbacks.onCameraChange(cam);
+    } else {
+      const page = callbacks.getPage();
+      page.camera.panX -= e.deltaX || e.deltaY;
+      requestRender();
+      scheduleInkRebuild();
+      callbacks.scheduleAutoSave();
+    }
+  }
+
+  function init(canvasEl, stageEl, cb) {
+    canvas = canvasEl;
+    stage = stageEl;
+    callbacks = cb;
+    ctx = canvas.getContext('2d');
+
+    inkCanvas = document.createElement('canvas');
+    inkCtx = inkCanvas.getContext('2d');
+
+    activeStrokeCanvas = document.createElement('canvas');
+    activeStrokeCtx = activeStrokeCanvas.getContext('2d');
+
+    canvas.addEventListener('pointerdown', handlePointerDown);
+    canvas.addEventListener('pointermove', handlePointerMove);
+    canvas.addEventListener('pointerup', handlePointerUpOrCancel);
+    canvas.addEventListener('pointercancel', handlePointerUpOrCancel);
+    canvas.addEventListener('pointerleave', () => {
+      hoverScreenPos = null;
+      if (callbacks.getTool() === 'eraser') requestRender();
+    });
+    canvas.addEventListener('dblclick', handleDoubleClick);
+    canvas.addEventListener('wheel', handleWheel, { passive: false });
+
+    // Prevent context menu & native drag/touch gestures on canvas
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    if ('ResizeObserver' in global) {
+      const observer = new global.ResizeObserver(() => resize());
+      observer.observe(stage);
+    }
+    global.addEventListener('resize', resize);
+
+    resize();
+  }
+
+  function setSpacePanHeld(held) {
+    spacePanHeld = held;
+    if (stage) {
+      stage.classList.toggle('tool-pan', held || callbacks.getTool() === 'pan');
+    }
+  }
+
+  function cancelActiveGesture() {
+    SmartBoard.DrawingTools.cancelStroke();
+    SmartBoard.Shapes.cancelShape();
+    if (SmartBoard.Geometry) {
+      SmartBoard.Geometry.cancelGeometry();
+    }
+    if (SmartBoard.Instruments) {
+      SmartBoard.Instruments.handlePointerUp();
+    }
+    activeSnapEdge = null;
+    editGeomState = null;
+    gestureMode = 'none';
+    dragObjState = null;
+    strokeEraseState = null;
+    inkDirty = true;
+    requestRender();
+  }
+
+  SmartBoard.Canvas = {
+    init,
+    resize,
+    requestRender,
+    markInkDirty,
+    renderPageToContext,
+    getContentBounds,
+    screenToWorld,
+    worldToScreen,
+    zoomBy,
+    resetZoom,
+    fitToScreen,
+    resolveInkColor,
+    setSpacePanHeld,
+    cancelActiveGesture,
+    getViewportSize: () => ({ width: viewWidth, height: viewHeight })
+  };
+})(window);

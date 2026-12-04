@@ -1,0 +1,32 @@
+{
+  "name": "SmartBoard – Digital Blackboard & Whiteboard",
+  "short_name": "SmartBoard",
+  "description": "Responsive digital blackboard and whiteboard for teaching, drawing, shapes, mathematical notation, and multi-page note-taking.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#11161d",
+  "theme_color": "#11161d",
+  "categories": ["education", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "./assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/icons/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

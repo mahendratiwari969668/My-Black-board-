@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#11161d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="description" content="SmartBoard – Advanced Digital Blackboard & Whiteboard for teaching, drawing, mathematics, and multi-page note-taking." />
+  <title>SmartBoard – Digital Blackboard &amp; Whiteboard</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="assets/icons/logo.svg" />
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+</head>
+<body class="app-shell">
+  <!-- Top Header Bar -->
+  <header id="top-bar" class="top-bar" role="banner">
+    <div class="top-bar-group top-bar-left">
+      <button id="btn-boards" class="brand-btn" type="button" title="Saved Boards &amp; Notebooks" aria-label="Open Boards Manager">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="13" rx="2"></rect>
+            <path d="M8 21h8"></path>
+            <path d="M12 17v4"></path>
+            <path d="M7 11l3-3 2.5 2.5L17 7"></path>
+          </svg>
+        </span>
+        <span class="brand-meta">
+          <span class="brand-title">SmartBoard</span>
+          <span id="active-board-name" class="board-subtitle">Untitled Board</span>
+        </span>
+        <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </button>
+
+      <button id="btn-save" class="icon-btn has-label saved" type="button" title="Save Board (Ctrl+S)" aria-label="Save Board">
+        <span id="save-status-dot" class="save-dot" aria-hidden="true"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+          <polyline points="17 21 17 13 7 13 7 21"></polyline>
+          <polyline points="7 3 7 8 15 8"></polyline>
+        </svg>
+        <span id="save-status-text" class="btn-label">Saved</span>
+      </button>
+    </div>
+
+    <div class="top-bar-group top-bar-center">
+      <!-- Page Navigator -->
+      <div class="page-nav" role="group" aria-label="Page Navigation">
+        <button id="btn-prev-page" class="icon-btn compact" type="button" title="Previous Page" aria-label="Previous Page">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+        <button id="btn-pages" class="page-pill-btn" type="button" title="Manage Pages" aria-label="Manage Pages">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="8" y="2" width="12" height="16" rx="2"></rect>
+            <path d="M4 6v14a2 2 0 0 0 2 2h10"></path>
+          </svg>
+          <span id="page-indicator">1 / 1</span>
+        </button>
+        <button id="btn-next-page" class="icon-btn compact" type="button" title="Next Page" aria-label="Next Page">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+        </button>
+        <button id="btn-add-page-quick" class="icon-btn compact" type="button" title="New Page" aria-label="Create New Page">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Board Mode Switch -->
+      <div class="mode-switch" role="group" aria-label="Board Mode">
+        <button id="btn-mode-blackboard" class="mode-btn active" type="button" data-mode="blackboard" title="Blackboard Mode (Dark Green Chalkboard)" aria-pressed="true">
+          <span class="mode-dot blackboard-dot" aria-hidden="true"></span>
+          <span class="mode-label">Blackboard</span>
+        </button>
+        <button id="btn-mode-whiteboard" class="mode-btn" type="button" data-mode="whiteboard" title="Whiteboard Mode (Clean White Marker)" aria-pressed="false">
+          <span class="mode-dot whiteboard-dot" aria-hidden="true"></span>
+          <span class="mode-label">Whiteboard</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="top-bar-group top-bar-right">
+      <div class="undo-redo-group" role="group" aria-label="History">
+        <button id="btn-undo" class="icon-btn" type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 14L4 9l5-5"></path>
+            <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"></path>
+          </svg>
+        </button>
+        <button id="btn-redo" class="icon-btn" type="button" title="Redo (Ctrl+Y)" aria-label="Redo" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 14l5-5-5-5"></path>
+            <path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"></path>
+          </svg>
+        </button>
+      </div>
+
+      <button id="btn-background" class="icon-btn has-label" type="button" title="Teaching Backgrounds" aria-label="Teaching Backgrounds" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+          <path d="M3 9h18"></path>
+          <path d="M3 15h18"></path>
+          <path d="M9 3v18"></path>
+          <path d="M15 3v18"></path>
+        </svg>
+        <span class="btn-label hide-tablet">Background</span>
+      </button>
+
+      <button id="btn-export" class="icon-btn has-label" type="button" title="Export PNG or PDF" aria-label="Export Board" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        <span class="btn-label hide-tablet">Export</span>
+      </button>
+
+      <button id="btn-clear" class="icon-btn has-label danger-hover" type="button" title="Clear Entire Page" aria-label="Clear Entire Page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+          <polyline points="14 2 14 8 20 8"></polyline>
+          <line x1="9.5" y1="12.5" x2="14.5" y2="17.5"></line>
+          <line x1="14.5" y1="12.5" x2="9.5" y2="17.5"></line>
+        </svg>
+        <span class="btn-label hide-tablet">Clear Entire Page</span>
+      </button>
+
+      <button id="btn-shortcuts" class="icon-btn hide-mobile" type="button" title="Keyboard Shortcuts" aria-label="Keyboard Shortcuts">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="6" width="20" height="12" rx="2"></rect>
+          <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"></path>
+        </svg>
+      </button>
+
+      <button id="btn-install-app" class="icon-btn hide-mobile" type="button" title="Install App &amp; Offline Mode" aria-label="Install SmartBoard App">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="4" y="2" width="16" height="20" rx="2"></rect>
+          <path d="M12 7v7"></path>
+          <polyline points="9 11 12 14 15 11"></polyline>
+          <line x1="8" y1="18" x2="16" y2="18"></line>
+        </svg>
+      </button>
+
+      <button id="btn-fullscreen" class="icon-btn" type="button" title="Toggle Full-Screen Mode" aria-label="Toggle Full-Screen Mode" aria-pressed="false">
+        <svg class="icon-enter-fs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="15 3 21 3 21 9"></polyline>
+          <polyline points="9 21 3 21 3 15"></polyline>
+          <line x1="21" y1="3" x2="14" y2="10"></line>
+          <line x1="3" y1="21" x2="10" y2="14"></line>
+        </svg>
+        <svg class="icon-exit-fs hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="4 14 10 14 10 20"></polyline>
+          <polyline points="20 10 14 10 14 4"></polyline>
+          <line x1="14" y1="10" x2="21" y2="3"></line>
+          <line x1="3" y1="21" x2="10" y2="14"></line>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main id="workspace" class="workspace">
+    <!-- Primary Tool Dock (Side toolbar on desktop, compact bottom toolbar on mobile) -->
+    <nav id="tool-dock" class="tool-dock" aria-label="Drawing Tools">
+      <div class="tool-dock-scroll">
+        <button class="tool-btn" type="button" data-tool="select" title="Select / Move / Edit (V)" aria-label="Select and Move Tool" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 3l14 9-6.5 1.8L9 20z"></path>
+          </svg>
+          <span class="tool-name">Select</span>
+        </button>
+
+        <button id="btn-dock-delete" class="tool-btn danger-tool" type="button" title="Delete Selected Elements (Delete)" aria-label="Delete Selected Elements" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          </svg>
+          <span class="tool-name">Delete</span>
+        </button>
+
+        <button class="tool-btn active" type="button" data-tool="pen" title="Pen (P)" aria-label="Pen Tool" aria-pressed="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 19l7-7 3 3-7 7-3-3z"></path>
+            <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path>
+            <path d="M2 2l7.586 7.586"></path>
+            <circle cx="11" cy="11" r="1.5"></circle>
+          </svg>
+          <span class="tool-name">Pen</span>
+        </button>
+
+        <button class="tool-btn" type="button" data-tool="chalk" title="Chalk (C)" aria-label="Chalk Tool" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18.5 3.5a2.12 2.12 0 0 1 3 3L8 20l-4.5 1 1-4.5L18.5 3.5z"></path>
+            <path d="M14 8l3 3"></path>
+            <path d="M4 21h16" stroke-dasharray="2 2.5"></path>
+          </svg>
+          <span class="tool-name">Chalk</span>
+        </button>
+
+        <button class="tool-btn" type="button" data-tool="pencil" title="Pencil" aria-label="Pencil Tool" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path>
+            <path d="m15 5 4 4"></path>
+          </svg>
+          <span class="tool-name">Pencil</span>
+        </button>
+
+        <button class="tool-btn" type="button" data-tool="highlighter" title="Highlighter (H)" aria-label="Highlighter Tool" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m9 11-6 6v3h9l3-3"></path>
+            <path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"></path>
+          </svg>
+          <span class="tool-name">Highlight</span>
+        </button>
+
+        <button id="btn-tool-eraser" class="tool-btn" type="button" data-tool="eraser" title="Eraser Settings (E)" aria-label="Eraser Tool" aria-pressed="false" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"></path>
+            <path d="M22 21H7"></path>
+            <path d="m5 11 9 9"></path>
+          </svg>
+          <span class="tool-name">Eraser</span>
+          <span id="eraser-shape-badge" class="eraser-shape-badge circle" aria-hidden="true"></span>
+          <span class="sub-indicator" aria-hidden="true"></span>
+        </button>
+
+        <div class="tool-divider" aria-hidden="true"></div>
+
+        <button id="btn-tool-shapes" class="tool-btn" type="button" data-tool="shape" title="Shapes (L for Line)" aria-label="Shape Tools" aria-pressed="false" aria-expanded="false">
+          <svg id="active-shape-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="11" height="11" rx="1.5"></rect>
+            <circle cx="16.5" cy="16.5" r="4.5"></circle>
+          </svg>
+          <span class="tool-name">Shapes</span>
+          <span class="sub-indicator" aria-hidden="true"></span>
+        </button>
+
+        <button id="btn-tool-instruments" class="tool-btn" type="button" title="Geometry Instruments (G)" aria-label="Geometry Instruments" aria-pressed="false" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 6 6 21"></path>
+            <path d="M18 3 3 18l3 3L21 6z"></path>
+            <path d="m14 7 1.5 1.5"></path>
+            <path d="m11 10 1.5 1.5"></path>
+            <path d="m8 13 1.5 1.5"></path>
+          </svg>
+          <span class="tool-name">Geometry</span>
+          <span id="instruments-active-badge" class="eraser-shape-badge circle hidden" aria-hidden="true"></span>
+          <span class="sub-indicator" aria-hidden="true"></span>
+        </button>
+
+        <button class="tool-btn" type="button" data-tool="text" title="Text &amp; Math (T)" aria-label="Text and Mathematics Tool" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="4 7 4 4 20 4 20 7"></polyline>
+            <line x1="9" y1="20" x2="15" y2="20"></line>
+            <line x1="12" y1="4" x2="12" y2="20"></line>
+          </svg>
+          <span class="tool-name">Text</span>
+        </button>
+
+        <button class="tool-btn" type="button" data-tool="pan" title="Pan Canvas (Hold Space)" aria-label="Pan Canvas Tool" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"></path>
+            <path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"></path>
+            <path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"></path>
+            <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"></path>
+          </svg>
+          <span class="tool-name">Pan</span>
+        </button>
+
+        <div class="tool-divider" aria-hidden="true"></div>
+
+        <!-- Style & Color Trigger (especially convenient on mobile and compact viewports) -->
+        <button id="btn-style-popover" class="tool-btn style-trigger-btn" type="button" title="Color, Thickness &amp; Opacity" aria-label="Brush Color, Size and Opacity" aria-expanded="false">
+          <span id="style-swatch-dot" class="style-swatch-dot" aria-hidden="true"></span>
+          <span id="style-size-badge" class="tool-name">4px</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Canvas Stage -->
+    <section id="canvas-stage" class="canvas-stage" aria-label="Drawing Canvas Area">
+      <canvas id="board-canvas"></canvas>
+
+      <!-- Quick Contextual Style Bar (Desktop quick access) -->
+      <div id="quick-props-bar" class="quick-props-bar" role="region" aria-label="Quick Tool Properties">
+        <div id="quick-brush-controls" class="quick-brush-controls">
+          <div id="quick-color-swatches" class="swatch-row" role="group" aria-label="Color Palette"></div>
+          <label class="custom-color-wrap" title="Custom Color">
+            <input id="quick-custom-color" type="color" value="#f5f7f2" aria-label="Choose custom color" />
+            <span class="custom-color-ring" aria-hidden="true"></span>
+          </label>
+          <div class="prop-sep" aria-hidden="true"></div>
+          <div class="slider-pill" title="Stroke / Shape Thickness">
+            <span class="prop-label">Size</span>
+            <input id="quick-size-slider" type="range" min="1" max="48" value="4" aria-label="Brush Thickness" />
+            <span id="quick-size-value" class="prop-value">4px</span>
+          </div>
+          <div class="slider-pill" title="Opacity">
+            <span class="prop-label">Opacity</span>
+            <input id="quick-opacity-slider" type="range" min="10" max="100" value="100" aria-label="Brush Opacity" />
+            <span id="quick-opacity-value" class="prop-value">100%</span>
+          </div>
+        </div>
+        <div id="quick-eraser-controls" class="quick-eraser-controls hidden">
+          <span class="prop-chip-label">Eraser</span>
+          <div class="fill-mode-group" role="group" aria-label="Eraser Mode">
+            <button class="eraser-mode-btn active" type="button" data-eraser-mode="area" title="Area Eraser (Erase touched area)">Area</button>
+            <button class="eraser-mode-btn" type="button" data-eraser-mode="stroke" title="Stroke Eraser (Erase entire stroke)">Stroke</button>
+          </div>
+          <div class="prop-sep" aria-hidden="true"></div>
+          <div class="fill-mode-group" role="group" aria-label="Eraser Shape">
+            <button class="eraser-shape-btn active" type="button" data-eraser-shape="circle" title="Circle Eraser">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="5"></circle></svg>
+              <span>Circle</span>
+            </button>
+            <button class="eraser-shape-btn" type="button" data-eraser-shape="square" title="Square Eraser">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1"></rect></svg>
+              <span>Square</span>
+            </button>
+          </div>
+          <div class="prop-sep" aria-hidden="true"></div>
+          <div class="slider-pill" title="Eraser Size (5px - 150px)">
+            <span class="prop-label">Size</span>
+            <input id="quick-eraser-size-slider" type="range" min="5" max="150" value="30" aria-label="Eraser Size" />
+            <span id="quick-eraser-size-value" class="prop-value">30px</span>
+          </div>
+        </div>
+        <div id="quick-shape-controls" class="quick-shape-controls hidden">
+          <div class="prop-sep" aria-hidden="true"></div>
+          <span id="quick-shape-name" class="prop-chip-label">Line</span>
+          <div class="fill-mode-group" role="group" aria-label="Shape Fill">
+            <button class="fill-opt-btn active" type="button" data-fill="none" title="Outline Only">Outline</button>
+            <button class="fill-opt-btn" type="button" data-fill="tinted" title="Translucent Fill">Tinted</button>
+            <button class="fill-opt-btn" type="button" data-fill="solid" title="Solid Fill">Filled</button>
+          </div>
+        </div>
+        <div id="quick-geometry-controls" class="quick-geometry-controls hidden">
+          <div class="prop-sep" aria-hidden="true"></div>
+          <span id="quick-geom-name" class="prop-chip-label">Segment</span>
+          <span id="quick-geom-measure" class="mono-val"></span>
+          <div class="geom-dim-inputs">
+            <label class="geom-dim-field" title="Width / Radius / Length (px)">
+              <span id="lbl-geom-w">W</span>
+              <input id="quick-geom-w" type="number" min="10" max="900" value="140" aria-label="Width or Length" />
+            </label>
+            <label id="wrap-geom-h" class="geom-dim-field" title="Height (px)">
+              <span>H</span>
+              <input id="quick-geom-h" type="number" min="10" max="900" value="100" aria-label="Height" />
+            </label>
+            <label id="wrap-geom-angle" class="geom-dim-field hidden" title="Angle (degrees)">
+              <span>°</span>
+              <input id="quick-geom-angle" type="number" min="1" max="355" value="45" aria-label="Angle Degrees" />
+            </label>
+            <label id="wrap-geom-arc-r" class="geom-dim-field hidden" title="Arc Radius (px)">
+              <span>R</span>
+              <input id="quick-geom-arc-r" type="number" min="18" max="160" value="42" aria-label="Arc Radius" />
+            </label>
+            <label id="wrap-geom-sides" class="geom-dim-field hidden" title="Polygon Sides (3-20)">
+              <span>N</span>
+              <input id="quick-geom-sides" type="number" min="3" max="20" value="8" aria-label="Polygon Sides" />
+            </label>
+            <button id="btn-geom-apply" class="mini-action-btn primary" type="button" title="Place or Update by Dimensions">Apply</button>
+          </div>
+          <button id="btn-geom-rotate" class="mini-action-btn hidden" type="button" title="Rotate +15°">+15°</button>
+          <button id="btn-geom-labels" class="mini-action-btn active" type="button" title="Toggle Measurement Labels" aria-pressed="true">Labels</button>
+          <div class="fill-mode-group" role="group" aria-label="Geometry Fill">
+            <button class="fill-opt-btn active" type="button" data-fill="none" title="Outline Only">Outline</button>
+            <button class="fill-opt-btn" type="button" data-fill="tinted" title="Translucent Fill">Tinted</button>
+            <button class="fill-opt-btn" type="button" data-fill="solid" title="Solid Fill">Filled</button>
+          </div>
+        </div>
+        <div id="quick-instrument-controls" class="quick-instrument-controls hidden">
+          <div class="prop-sep" aria-hidden="true"></div>
+          <span id="quick-inst-readout" class="prop-chip-label">Ruler · 10.0 cm</span>
+          <div id="quick-inst-slider-wrap" class="slider-pill inst-slider-wrap">
+            <span id="quick-inst-slider-label" class="prop-label">Length</span>
+            <input id="quick-inst-slider" type="range" min="160" max="960" value="400" aria-label="Instrument Measurement" />
+            <span id="quick-inst-slider-val" class="prop-value">10.0 cm</span>
+          </div>
+          <button id="btn-inst-rotate-step" class="mini-action-btn" type="button" title="Rotate +15°">+15°</button>
+          <button id="btn-inst-stamp" class="mini-action-btn primary" type="button" title="Draw / Mark with Instrument">Draw</button>
+          <button id="btn-inst-hide-focused" class="mini-action-btn danger" type="button" title="Hide Focused Instrument">Hide</button>
+        </div>
+        <div id="quick-selection-actions" class="quick-selection-actions hidden">
+          <div class="prop-sep" aria-hidden="true"></div>
+          <button id="btn-edit-selected-text" class="mini-action-btn hidden" type="button" title="Edit Selected Text">Edit Text</button>
+          <button id="btn-delete-selected" class="mini-action-btn danger" type="button" title="Delete Selected Elements (Delete)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+            <span>Delete Selected</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Inline Text & Math Editor Overlay -->
+      <div id="text-editor-overlay" class="text-editor-overlay hidden" role="dialog" aria-label="Text and Equation Editor">
+        <div class="text-editor-toolbar">
+          <div class="text-toolbar-row">
+            <select id="text-font-size" class="compact-select" aria-label="Font Size" title="Font Size">
+              <option value="16">16px</option>
+              <option value="20">20px</option>
+              <option value="26" selected>26px</option>
+              <option value="34">34px</option>
+              <option value="44">44px</option>
+              <option value="58">58px</option>
+              <option value="74">74px</option>
+            </select>
+            <button id="btn-text-bold" class="fmt-btn" type="button" title="Bold" aria-label="Bold" aria-pressed="false">
+              <strong>B</strong>
+            </button>
+            <button id="btn-text-italic" class="fmt-btn" type="button" title="Italic" aria-label="Italic" aria-pressed="false">
+              <em>I</em>
+            </button>
+            <label class="text-color-picker" title="Text Color">
+              <input id="text-color-input" type="color" value="#f5f7f2" aria-label="Text Color" />
+              <span id="text-color-swatch" class="text-color-swatch"></span>
+            </label>
+            <button id="btn-toggle-math-panel" class="fmt-btn math-toggle-btn" type="button" title="Mathematical Symbols &amp; Notation" aria-label="Toggle Math Palette" aria-expanded="false">
+              <span>fx / &Sigma;</span>
+            </button>
+            <div class="spacer"></div>
+            <button id="btn-text-delete" class="fmt-btn danger hidden" type="button" title="Delete Text" aria-label="Delete Text">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path>
+              </svg>
+            </button>
+            <button id="btn-text-cancel" class="fmt-btn" type="button" title="Cancel (Esc)" aria-label="Cancel Text Editing">Cancel</button>
+            <button id="btn-text-done" class="fmt-btn primary" type="button" title="Apply Text" aria-label="Apply Text">Done</button>
+          </div>
+
+          <!-- Math Symbols & Equation Builders -->
+          <div id="math-palette-panel" class="math-palette-panel hidden">
+            <div class="math-builder-row">
+              <button class="math-insert-btn" type="button" data-snippet="frac" title="Insert Fraction">\frac{a}{b}</button>
+              <button class="math-insert-btn" type="button" data-snippet="sqrt" title="Insert Square Root">&radic;(x)</button>
+              <button class="math-insert-btn" type="button" data-snippet="sup" title="Superscript / Power">x&#x00B2;</button>
+              <button class="math-insert-btn" type="button" data-snippet="sub" title="Subscript">x&#x2099;</button>
+              <button class="math-insert-btn" type="button" data-snippet="quad" title="Quadratic Formula">Quadratic</button>
+              <button class="math-insert-btn" type="button" data-snippet="pyth" title="Pythagorean Theorem">a&sup2;+b&sup2;=c&sup2;</button>
+              <button class="math-insert-btn" type="button" data-snippet="integral" title="Definite Integral">&int; f(x)dx</button>
+            </div>
+            <div id="math-symbols-grid" class="math-symbols-grid" aria-label="Mathematical Symbols"></div>
+            <div class="math-preview-strip">
+              <span class="math-preview-label">Preview:</span>
+              <canvas id="math-preview-canvas" width="320" height="44"></canvas>
+            </div>
+          </div>
+        </div>
+        <textarea id="text-editor-input" class="text-editor-input" rows="2" placeholder="Type text or insert math notation..."></textarea>
+      </div>
+
+      <!-- Floating Fullscreen Exit Button (only visible in fullscreen/zen mode) -->
+      <button id="btn-exit-fullscreen-float" class="floating-fs-exit hidden" type="button" title="Exit Full-Screen" aria-label="Exit Full-Screen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="4 14 10 14 10 20"></polyline>
+          <polyline points="20 10 14 10 14 4"></polyline>
+          <line x1="14" y1="10" x2="21" y2="3"></line>
+          <line x1="3" y1="21" x2="10" y2="14"></line>
+        </svg>
+        <span>Exit Full-Screen</span>
+      </button>
+
+      <!-- Zoom & Navigation HUD -->
+      <div id="zoom-hud" class="zoom-hud" role="group" aria-label="Zoom and Navigation">
+        <button id="btn-zoom-out" class="zoom-btn" type="button" title="Zoom Out" aria-label="Zoom Out">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+        </button>
+        <button id="btn-zoom-reset" class="zoom-readout-btn" type="button" title="Reset Zoom to 100%" aria-label="Reset Zoom to 100%">100%</button>
+        <button id="btn-zoom-in" class="zoom-btn" type="button" title="Zoom In" aria-label="Zoom In">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+        </button>
+        <button id="btn-fit-screen" class="zoom-btn fit-btn" type="button" title="Fit Board to Screen" aria-label="Fit Board to Screen">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
+            <path d="M21 8V5a2 2 0 0 0-2-2h-3"></path>
+            <path d="M3 16v3a2 2 0 0 0 2 2h3"></path>
+            <path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
+          </svg>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Popovers -->
+  <div id="popover-backdrop" class="popover-backdrop hidden"></div>
+
+  <!-- Style / Brush Popover -->
+  <div id="popover-style" class="popover-panel hidden" role="dialog" aria-label="Brush Color and Settings">
+    <div class="popover-header">
+      <span>Color &amp; Stroke</span>
+    </div>
+    <div class="popover-section">
+      <div class="popover-label">Color Palette</div>
+      <div id="popover-color-swatches" class="swatch-grid"></div>
+      <div class="custom-color-line">
+        <span>Custom Color</span>
+        <input id="popover-custom-color" type="color" value="#f5f7f2" aria-label="Custom Color Picker" />
+      </div>
+    </div>
+    <div class="popover-section">
+      <div class="popover-label-row">
+        <span>Thickness</span>
+        <span id="popover-size-value" class="mono-val">4px</span>
+      </div>
+      <input id="popover-size-slider" type="range" min="1" max="48" value="4" aria-label="Stroke Thickness" />
+      <div class="size-presets">
+        <button class="size-preset-btn" type="button" data-size="2">Fine</button>
+        <button class="size-preset-btn" type="button" data-size="5">Medium</button>
+        <button class="size-preset-btn" type="button" data-size="12">Bold</button>
+        <button class="size-preset-btn" type="button" data-size="24">Marker</button>
+      </div>
+    </div>
+    <div class="popover-section">
+      <div class="popover-label-row">
+        <span>Opacity</span>
+        <span id="popover-opacity-value" class="mono-val">100%</span>
+      </div>
+      <input id="popover-opacity-slider" type="range" min="10" max="100" value="100" aria-label="Stroke Opacity" />
+    </div>
+  </div>
+
+  <!-- Eraser Settings Popover -->
+  <div id="popover-eraser" class="popover-panel hidden" role="dialog" aria-label="Eraser Settings">
+    <div class="popover-header">
+      <span>Eraser Settings</span>
+    </div>
+    <div class="popover-section">
+      <div class="popover-label">Eraser Mode</div>
+      <div class="fill-mode-group full-width" role="group" aria-label="Eraser Mode">
+        <button class="eraser-mode-btn active" type="button" data-eraser-mode="area" title="Erase only the area under the eraser">Area Eraser</button>
+        <button class="eraser-mode-btn" type="button" data-eraser-mode="stroke" title="Erase an entire stroke on touch">Stroke Eraser</button>
+      </div>
+    </div>
+    <div class="popover-section">
+      <div class="popover-label">Eraser Shape</div>
+      <div class="eraser-shape-grid" role="group" aria-label="Eraser Shape">
+        <button class="eraser-shape-btn active" type="button" data-eraser-shape="circle" title="Circle Eraser">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle></svg>
+          <span>Circle</span>
+        </button>
+        <button class="eraser-shape-btn" type="button" data-eraser-shape="square" title="Square Eraser">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1.5"></rect></svg>
+          <span>Square</span>
+        </button>
+      </div>
+    </div>
+    <div class="popover-section">
+      <div class="popover-label-row">
+        <span>Eraser Size</span>
+        <span id="popover-eraser-size-value" class="mono-val">30px</span>
+      </div>
+      <input id="popover-eraser-size-slider" type="range" min="5" max="150" value="30" aria-label="Eraser Size" />
+      <div class="size-presets">
+        <button class="eraser-preset-btn" type="button" data-eraser-size="10">10px</button>
+        <button class="eraser-preset-btn active" type="button" data-eraser-size="30">30px</button>
+        <button class="eraser-preset-btn" type="button" data-eraser-size="60">60px</button>
+        <button class="eraser-preset-btn" type="button" data-eraser-size="120">120px</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shapes Popover -->
+  <div id="popover-shapes" class="popover-panel hidden" role="dialog" aria-label="Shape Tools">
+    <div class="popover-header">
+      <span>Shapes</span>
+    </div>
+    <div class="shapes-grid">
+      <button class="shape-option-btn active" type="button" data-shape="line" title="Straight Line (L)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="20" x2="20" y2="4"></line></svg>
+        <span>Line</span>
+      </button>
+      <button class="shape-option-btn" type="button" data-shape="arrow" title="Arrow">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="20" x2="19" y2="5"></line><polyline points="10 5 19 5 19 14"></polyline></svg>
+        <span>Arrow</span>
+      </button>
+      <button class="shape-option-btn" type="button" data-shape="rect" title="Rectangle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="1"></rect></svg>
+        <span>Rectangle</span>
+      </button>
+      <button class="shape-option-btn" type="button" data-shape="filled-rect" title="Filled Rectangle">
+        <svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="1"></rect></svg>
+        <span>Filled Rect</span>
+      </button>
+      <button class="shape-option-btn" type="button" data-shape="circle" title="Circle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"></circle></svg>
+        <span>Circle</span>
+      </button>
+      <button class="shape-option-btn" type="button" data-shape="ellipse" title="Ellipse">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="12" rx="9" ry="5.5"></ellipse></svg>
+        <span>Ellipse</span>
+      </button>
+      <button class="shape-option-btn" type="button" data-shape="triangle" title="Triangle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 4 21 19 3 19"></polygon></svg>
+        <span>Triangle</span>
+      </button>
+      <button class="shape-option-btn" type="button" data-shape="freehand-shape" title="Freehand Closed Shape">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 14c-1.5-4 2-9 7-9 4 0 7 2.5 7 6.5 0 4.5-4.5 7.5-9.5 7-3.5-.3-3.5-2-4.5-4.5Z"></path></svg>
+        <span>Freehand</span>
+      </button>
+    </div>
+    <div class="popover-section">
+      <div class="popover-label">Fill Option</div>
+      <div class="fill-mode-group full-width" role="group" aria-label="Shape Fill Mode">
+        <button class="fill-opt-btn active" type="button" data-fill="none">Outline</button>
+        <button class="fill-opt-btn" type="button" data-fill="tinted">Tinted</button>
+        <button class="fill-opt-btn" type="button" data-fill="solid">Solid</button>
+      </div>
+      <div class="custom-color-line">
+        <span>Fill Color</span>
+        <input id="shape-fill-color" type="color" value="#38bdf8" aria-label="Shape Fill Color" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Math & Geometry Tools Popover -->
+  <div id="popover-instruments" class="popover-panel popover-math-tools hidden" role="dialog" aria-label="Math and Geometry Tools">
+    <div class="popover-header">
+      <span>Math &amp; Geometry Tools</span>
+    </div>
+    <div class="math-panel-scroll">
+      <div class="math-cat-section" data-category="instruments">
+        <div class="popover-label">Instruments</div>
+        <div class="instruments-grid" role="group" aria-label="Toggle Geometry Instruments">
+          <button class="inst-option-btn" type="button" data-instrument="ruler" aria-pressed="false" title="Interactive Ruler (cm/mm, Rotate, Resize)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="8" width="20" height="8" rx="1"></rect>
+              <path d="M6 8v3M10 8v4M14 8v3M18 8v4"></path>
+            </svg>
+            <span>Ruler</span>
+          </button>
+          <button class="inst-option-btn" type="button" data-instrument="compass" aria-pressed="false" title="Compass (Adjustable Radius, Circle &amp; Arc Drawing)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="5" r="2"></circle>
+              <path d="M12 7 6 21"></path>
+              <path d="M12 7l6 14"></path>
+              <path d="M7.5 15a8 8 0 0 0 9 0"></path>
+            </svg>
+            <span>Compass</span>
+          </button>
+          <button class="inst-option-btn" type="button" data-instrument="protractor" aria-pressed="false" title="Protractor (0°–180° Measurement &amp; Rotation)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 17a9 9 0 0 1 18 0Z"></path>
+              <path d="M12 17 16.5 11"></path>
+              <path d="M12 8v2"></path>
+            </svg>
+            <span>Protractor</span>
+          </button>
+          <button class="inst-option-btn" type="button" data-instrument="set-square-45" aria-pressed="false" title="45° Set Square (45°-45°-90°)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="4 20 20 20 4 4"></polygon>
+              <polygon points="8 16 13 16 8 11"></polygon>
+            </svg>
+            <span>45° Set Square</span>
+          </button>
+          <button class="inst-option-btn" type="button" data-instrument="set-square-30-60" aria-pressed="false" title="30°-60° Set Square (30°-60°-90°)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="3 19 21 19 3 7"></polygon>
+              <polygon points="6.5 16 13.5 16 6.5 11.5"></polygon>
+            </svg>
+            <span>30°-60° Set Sq</span>
+          </button>
+        </div>
+        <div id="popover-inst-focused-section" class="popover-section hidden">
+          <div class="popover-label-row">
+            <span id="popover-inst-title">Focused Instrument</span>
+            <span id="popover-inst-readout" class="mono-val"></span>
+          </div>
+          <div class="popover-inst-actions">
+            <button id="btn-popover-inst-stamp" class="fmt-btn primary" type="button">Draw</button>
+            <button id="btn-popover-inst-reset-angle" class="fmt-btn" type="button">0° Reset</button>
+            <button id="btn-popover-inst-hide-all" class="fmt-btn danger" type="button">Hide All</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Category: Lines -->
+      <div class="math-cat-section" data-category="lines">
+        <div class="popover-label">Lines</div>
+        <div class="math-tools-grid">
+          <button class="geom-option-btn" type="button" data-geom-tool="point" title="Point (Click or drag to place)"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="3.5"/></svg><span>Point</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="line" title="Infinite Line (Arrowheads on both ends)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 19 21 5"/><path d="M5 13 3 19l6-1M19 11l2-6-6 1"/></svg><span>Line</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="segment" title="Line Segment (Finite length with endpoints)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="5" y1="19" x2="19" y2="5"/><circle cx="5" cy="19" r="2" fill="currentColor"/><circle cx="19" cy="5" r="2" fill="currentColor"/></svg><span>Segment</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="ray" title="Ray (Fixed start point, arrow end)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="5" y1="19" x2="20" y2="4"/><circle cx="5" cy="19" r="2" fill="currentColor"/><polyline points="14 4 20 4 20 10"/></svg><span>Ray</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="horizontal-line" title="Horizontal Line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/></svg><span>Horizontal</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="vertical-line" title="Vertical Line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="3" x2="12" y2="21"/><circle cx="12" cy="5" r="1.5" fill="currentColor"/><circle cx="12" cy="19" r="1.5" fill="currentColor"/></svg><span>Vertical</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="parallel-lines" title="Parallel Lines"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="4" y1="9" x2="20" y2="5"/><line x1="4" y1="18" x2="20" y2="14"/></svg><span>Parallel</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="perpendicular-lines" title="Perpendicular Lines (90°)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="4" y1="16" x2="20" y2="16"/><line x1="12" y1="4" x2="12" y2="20"/><rect x="12" y="12" width="4" height="4"/></svg><span>Perpend.</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="tangent-line" title="Tangent Line to Circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="14" r="6"/><line x1="4" y1="8" x2="21" y2="8"/><circle cx="11" cy="8" r="1.8" fill="currentColor"/></svg><span>Tangent</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="secant-line" title="Secant Line intersecting Circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="13" r="6.5"/><line x1="3" y1="16" x2="21" y2="7"/></svg><span>Secant</span></button>
+        </div>
+      </div>
+
+      <!-- Category: Angles -->
+      <div class="math-cat-section" data-category="angles">
+        <div class="popover-label">Angles</div>
+        <div class="math-tools-grid">
+          <button class="geom-option-btn" type="button" data-geom-tool="acute-angle" title="Acute Angle (&lt; 90°)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 18h14M5 18 16 7"/><path d="M10 18a5 5 0 0 0-1.5-3.5"/></svg><span>Acute</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="right-angle" title="Right Angle (90°)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 18V5M5 18h13"/><rect x="5" y="13" width="5" height="5"/></svg><span>Right 90°</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="obtuse-angle" title="Obtuse Angle (90°–180°)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 18h11M10 18 4 7"/><path d="M14 18a4 4 0 0 0-6-3.5"/></svg><span>Obtuse</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="straight-angle" title="Straight Angle (180°)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 16h18"/><circle cx="12" cy="16" r="1.8" fill="currentColor"/><path d="M8 16a4 4 0 0 1 8 0"/></svg><span>Straight</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="reflex-angle" title="Reflex Angle (&gt; 180°)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 12h9M12 12 7 20"/><path d="M16 12a4.5 4.5 0 1 0-6.5 4"/></svg><span>Reflex</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="angle-arc" title="Measured Angle Arc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 18h13M5 18 15 6" stroke-dasharray="2 2"/><path d="M13 18a8 8 0 0 0-2.5-5.8"/></svg><span>Angle Arc</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="angle-bisector" title="Angle Bisector Ray"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 18h16M4 18 14 4"/><path d="M4 18 19 10" stroke-dasharray="3 2"/></svg><span>Bisector</span></button>
+        </div>
+      </div>
+
+      <!-- Category: Triangles -->
+      <div class="math-cat-section" data-category="triangles">
+        <div class="popover-label">Triangles</div>
+        <div class="math-tools-grid">
+          <button class="geom-option-btn" type="button" data-geom-tool="tri-general" title="General Triangle (Editable Vertices)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 4 21 19 3 19"/></svg><span>General</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="tri-equilateral" title="Equilateral Triangle (60°-60°-60°)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 4.5 20.5 19.2 3.5 19.2"/></svg><span>Equilateral</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="tri-isosceles" title="Isosceles Triangle (Two Equal Sides)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 3 18 20 6 20"/></svg><span>Isosceles</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="tri-scalene" title="Scalene Triangle (Unequal Sides)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="8 4 21 19 3 16"/></svg><span>Scalene</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="tri-right" title="Right-Angled Triangle (90°)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="5 4 20 19 5 19"/><rect x="5" y="15" width="4" height="4"/></svg><span>Right Tri</span></button>
+        </div>
+      </div>
+
+      <!-- Category: Quadrilaterals -->
+      <div class="math-cat-section" data-category="quads">
+        <div class="popover-label">Quadrilaterals</div>
+        <div class="math-tools-grid">
+          <button class="geom-option-btn" type="button" data-geom-tool="quad-square" title="Square (Equal Sides, 90°)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="5" width="14" height="14"/></svg><span>Square</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="quad-rectangle" title="Rectangle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="12"/></svg><span>Rectangle</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="quad-rhombus" title="Rhombus (Diamond)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 3 21 12 12 21 3 12"/></svg><span>Rhombus</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="quad-parallelogram" title="Parallelogram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="7 6 21 6 17 18 3 18"/></svg><span>Parallelo.</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="quad-trapezium" title="Trapezium"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="7 6 17 6 21 18 3 18"/></svg><span>Trapezium</span></button>
+        </div>
+      </div>
+
+      <!-- Category: Polygons -->
+      <div class="math-cat-section" data-category="polygons">
+        <div class="popover-label-row">
+          <span>Polygons</span>
+          <label class="popover-inline-sides" title="Sides for Regular Polygon (3–20)">
+            <span>Sides</span>
+            <input id="geom-poly-sides" type="number" min="3" max="20" value="8" aria-label="Regular Polygon Sides" />
+          </label>
+        </div>
+        <div class="math-tools-grid">
+          <button class="geom-option-btn" type="button" data-geom-tool="poly-pentagon" title="Regular Pentagon (5 Sides)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 3 21 9.5 17.5 20 6.5 20 3 9.5"/></svg><span>Pentagon</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="poly-hexagon" title="Regular Hexagon (6 Sides)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 3 20 7.5 20 16.5 12 21 4 16.5 4 7.5"/></svg><span>Hexagon</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="poly-regular" title="Regular N-Gon (3–20 Sides)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 3 18.4 5.6 21 12 18.4 18.4 12 21 5.6 18.4 3 12 5.6 5.6"/></svg><span>N-Gon (3–20)</span></button>
+        </div>
+      </div>
+
+      <!-- Category: Circular Shapes -->
+      <div class="math-cat-section" data-category="circular">
+        <div class="popover-label">Circular Shapes</div>
+        <div class="math-tools-grid">
+          <button class="geom-option-btn" type="button" data-geom-tool="circ-circle" title="Circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/></svg><span>Circle</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="circ-ellipse" title="Ellipse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="12" rx="9" ry="5.5"/></svg><span>Ellipse</span></button>
+          <button class="geom-option-btn" type="button" data-geom-tool="circ-semicircle" title="Semicircle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 16a9 9 0 0 1 18 0Z"/></svg><span>Semicircle</span></button>
+        </div>
+      </div>
+    </div>
+    <p class="popover-hint">Select any tool to draw, or click objects with Select (V) to drag vertices, rotate &amp; resize.</p>
+  </div>
+
+  <!-- Backgrounds Popover -->
+  <div id="popover-backgrounds" class="popover-panel hidden" role="dialog" aria-label="Teaching Backgrounds">
+    <div class="popover-header">
+      <span>Teaching Backgrounds</span>
+    </div>
+    <div class="bg-options-list">
+      <button class="bg-option-btn" type="button" data-bg-mode="blackboard" data-bg-pattern="plain">
+        <span class="bg-thumb bg-thumb-blackboard"></span>
+        <span>Plain Blackboard</span>
+      </button>
+      <button class="bg-option-btn" type="button" data-bg-mode="whiteboard" data-bg-pattern="plain">
+        <span class="bg-thumb bg-thumb-whiteboard"></span>
+        <span>Plain Whiteboard</span>
+      </button>
+      <button class="bg-option-btn" type="button" data-bg-pattern="small-grid">
+        <span class="bg-thumb bg-thumb-small-grid"></span>
+        <span>Small Square Grid</span>
+      </button>
+      <button class="bg-option-btn" type="button" data-bg-pattern="large-grid">
+        <span class="bg-thumb bg-thumb-large-grid"></span>
+        <span>Large Square Grid</span>
+      </button>
+      <button class="bg-option-btn" type="button" data-bg-pattern="ruled">
+        <span class="bg-thumb bg-thumb-ruled"></span>
+        <span>Ruled Notebook</span>
+      </button>
+      <button class="bg-option-btn" type="button" data-bg-pattern="dotted">
+        <span class="bg-thumb bg-thumb-dotted"></span>
+        <span>Dotted Grid</span>
+      </button>
+      <button class="bg-option-btn" type="button" data-bg-pattern="graph">
+        <span class="bg-thumb bg-thumb-graph"></span>
+        <span>Graph Paper</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Export Popover -->
+  <div id="popover-export" class="popover-panel hidden" role="dialog" aria-label="Export Options">
+    <div class="popover-header">
+      <span>Export Board</span>
+    </div>
+    <div class="export-actions-list">
+      <button id="btn-export-current-png" class="export-action-btn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+        <div>
+          <strong>Download Current Page (PNG)</strong>
+          <small>High-resolution image with background</small>
+        </div>
+      </button>
+      <button id="btn-export-all-pdf" class="export-action-btn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="9" y1="15" x2="15" y2="15"></line></svg>
+        <div>
+          <strong>Export All Pages as PDF</strong>
+          <small>Multi-page printable PDF document</small>
+        </div>
+      </button>
+      <button id="btn-export-current-pdf" class="export-action-btn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+        <div>
+          <strong>Export Current Page as PDF</strong>
+          <small>Single-page PDF export</small>
+        </div>
+      </button>
+    </div>
+    <div class="popover-section">
+      <div class="popover-label">Export Individual Page (PNG)</div>
+      <div class="individual-export-row">
+        <select id="export-page-select" class="compact-select full" aria-label="Select page to export"></select>
+        <button id="btn-export-individual-png" class="fmt-btn primary" type="button">PNG</button>
+      </div>
+    </div>
+    <div class="popover-section">
+      <button id="btn-export-install-guide" class="fmt-btn" type="button">Install App &amp; Offline Mode</button>
+    </div>
+  </div>
+
+  <!-- Modals -->
+  <div id="modal-backdrop" class="modal-backdrop hidden"></div>
+
+  <!-- Pages Manager Modal -->
+  <div id="modal-pages" class="modal-dialog hidden" role="dialog" aria-modal="true" aria-labelledby="modal-pages-title">
+    <div class="modal-header">
+      <h2 id="modal-pages-title">Board Pages</h2>
+      <div class="modal-header-actions">
+        <button id="btn-modal-new-page" class="fmt-btn primary" type="button">+ New Page</button>
+        <button class="modal-close-btn" type="button" data-close-modal="modal-pages" aria-label="Close Pages Manager">&times;</button>
+      </div>
+    </div>
+    <div id="pages-grid" class="pages-grid"></div>
+  </div>
+
+  <!-- Boards Manager Modal -->
+  <div id="modal-boards" class="modal-dialog hidden" role="dialog" aria-modal="true" aria-labelledby="modal-boards-title">
+    <div class="modal-header">
+      <h2 id="modal-boards-title">Saved Boards (IndexedDB)</h2>
+      <div class="modal-header-actions">
+        <button id="btn-new-board" class="fmt-btn primary" type="button">+ New Board</button>
+        <button class="modal-close-btn" type="button" data-close-modal="modal-boards" aria-label="Close Boards Manager">&times;</button>
+      </div>
+    </div>
+    <div id="boards-list" class="boards-list"></div>
+  </div>
+
+  <!-- Destructive Action Confirmation Modal -->
+  <div id="modal-confirm-clear" class="modal-dialog modal-sm hidden" role="alertdialog" aria-modal="true" aria-labelledby="modal-clear-title">
+    <div class="modal-header">
+      <h2 id="modal-clear-title">Clear Current Page?</h2>
+      <button class="modal-close-btn" type="button" data-close-modal="modal-confirm-clear" aria-label="Cancel">&times;</button>
+    </div>
+    <p id="confirm-modal-body" class="modal-body-text">
+      This will erase all freehand strokes, shapes, and text on <strong id="clear-page-name">Page 1</strong>. Your teaching background will stay intact.
+    </p>
+    <div class="modal-footer">
+      <button class="fmt-btn" type="button" data-close-modal="modal-confirm-clear">Cancel</button>
+      <button id="btn-confirm-clear" class="fmt-btn danger" type="button">Clear Page</button>
+    </div>
+  </div>
+
+  <!-- PWA Install & Offline Guide Modal -->
+  <div id="modal-install" class="modal-dialog modal-sm hidden" role="dialog" aria-modal="true" aria-labelledby="modal-install-title">
+    <div class="modal-header">
+      <h2 id="modal-install-title">Install SmartBoard App</h2>
+      <button class="modal-close-btn" type="button" data-close-modal="modal-install" aria-label="Close">&times;</button>
+    </div>
+    <div class="install-modal-body">
+      <div id="pwa-status-pill" class="pwa-status-pill">Checking offline readiness...</div>
+      <div class="install-steps">
+        <h3>Desktop (Chrome / Edge)</h3>
+        <p>Click the Install icon in the address bar, or open browser menu &rarr; <strong>Apps / Save and share &rarr; Install SmartBoard</strong>.</p>
+        <h3>Android (Chrome / Edge)</h3>
+        <p>Tap the browser menu (&vellip;) &rarr; <strong>Add to Home screen / Install app</strong>.</p>
+        <h3>Offline Data</h3>
+        <p>All boards and pages are stored locally in IndexedDB and work offline once cached over localhost or HTTPS.</p>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="fmt-btn" type="button" data-close-modal="modal-install">Close</button>
+      <button id="btn-pwa-prompt" class="fmt-btn primary hidden" type="button">Install Now</button>
+    </div>
+  </div>
+
+  <!-- Keyboard Shortcuts Modal -->
+  <div id="modal-shortcuts" class="modal-dialog modal-sm hidden" role="dialog" aria-modal="true" aria-labelledby="modal-shortcuts-title">
+    <div class="modal-header">
+      <h2 id="modal-shortcuts-title">Keyboard Shortcuts</h2>
+      <button class="modal-close-btn" type="button" data-close-modal="modal-shortcuts" aria-label="Close">&times;</button>
+    </div>
+    <div class="shortcuts-list">
+      <div class="shortcut-row"><span>Pen Tool</span><kbd>P</kbd></div>
+      <div class="shortcut-row"><span>Eraser Tool</span><kbd>E</kbd></div>
+      <div class="shortcut-row"><span>Line Tool</span><kbd>L</kbd></div>
+      <div class="shortcut-row"><span>Chalk Tool</span><kbd>C</kbd></div>
+      <div class="shortcut-row"><span>Highlighter</span><kbd>H</kbd></div>
+      <div class="shortcut-row"><span>Text Tool</span><kbd>T</kbd></div>
+      <div class="shortcut-row"><span>Geometry Instruments</span><kbd>G</kbd></div>
+      <div class="shortcut-row"><span>Select / Move</span><kbd>V</kbd></div>
+      <div class="shortcut-row"><span>Hold to Pan</span><kbd>Space</kbd></div>
+      <div class="shortcut-row"><span>Undo</span><kbd>Ctrl + Z</kbd></div>
+      <div class="shortcut-row"><span>Redo</span><kbd>Ctrl + Y</kbd></div>
+      <div class="shortcut-row"><span>Save Board</span><kbd>Ctrl + S</kbd></div>
+      <div class="shortcut-row"><span>Delete Selected</span><kbd>Delete</kbd></div>
+      <div class="shortcut-row"><span>Exit Tool / Selection</span><kbd>Esc</kbd></div>
+    </div>
+  </div>
+
+  <!-- Generic Prompt Modal (for Board/Page Rename or New Board without native window.prompt blocking) -->
+  <div id="modal-prompt" class="modal-dialog modal-sm hidden" role="dialog" aria-modal="true" aria-labelledby="modal-prompt-title">
+    <div class="modal-header">
+      <h2 id="modal-prompt-title">Rename</h2>
+      <button class="modal-close-btn" type="button" data-close-modal="modal-prompt" aria-label="Cancel">&times;</button>
+    </div>
+    <form id="modal-prompt-form" class="modal-prompt-form">
+      <input id="modal-prompt-input" class="prompt-input" type="text" maxlength="64" required />
+      <div class="modal-footer">
+        <button class="fmt-btn" type="button" data-close-modal="modal-prompt">Cancel</button>
+        <button class="fmt-btn primary" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Modular Vanilla JS (defer preserves strict execution order & works over file:// and http://) -->
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/canvas.js"></script>
+  <script defer src="js/drawing-tools.js"></script>
+  <script defer src="js/shapes.js"></script>
+  <script defer src="js/geometry-tools.js"></script>
+  <script defer src="js/instruments.js"></script>
+  <script defer src="js/text-tools.js"></script>
+  <script defer src="js/export.js"></script>
+  <script defer src="js/shortcuts.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>
