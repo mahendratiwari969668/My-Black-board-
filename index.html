@@ -17,8 +17,8 @@
 <body class="app-shell">
   <!-- Top Header Bar -->
   <header id="top-bar" class="top-bar" role="banner">
-    <div class="top-bar-group top-bar-left">
-      <button id="btn-boards" class="brand-btn" type="button" title="Saved Boards &amp; Notebooks" aria-label="Open Boards Manager">
+    <div class="top-bar-group top-bar-left" data-layout-zone="left">
+      <button id="btn-boards" class="brand-btn custom-nav-item" data-layout-id="nav-boards" data-layout-label="Boards" type="button" title="Saved Boards &amp; Notebooks" aria-label="Open Boards Manager">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="4" width="18" height="13" rx="2"></rect>
@@ -36,7 +36,7 @@
         </svg>
       </button>
 
-      <button id="btn-save" class="icon-btn has-label saved" type="button" title="Save Board (Ctrl+S)" aria-label="Save Board">
+      <button id="btn-save" class="icon-btn has-label saved custom-nav-item" data-layout-id="nav-save" data-layout-label="Save" type="button" title="Save Board (Ctrl+S)" aria-label="Save Board">
         <span id="save-status-dot" class="save-dot" aria-hidden="true"></span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
@@ -47,9 +47,9 @@
       </button>
     </div>
 
-    <div class="top-bar-group top-bar-center">
+    <div class="top-bar-group top-bar-center" data-layout-zone="center">
       <!-- Page Navigator -->
-      <div class="page-nav" role="group" aria-label="Page Navigation">
+      <div class="page-nav custom-nav-item" data-layout-id="nav-page-nav" data-layout-label="Page Nav" role="group" aria-label="Page Navigation">
         <button id="btn-prev-page" class="icon-btn compact" type="button" title="Previous Page" aria-label="Previous Page">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="15 18 9 12 15 6"></polyline>
@@ -76,7 +76,7 @@
       </div>
 
       <!-- Board Mode Switch -->
-      <div class="mode-switch" role="group" aria-label="Board Mode">
+      <div class="mode-switch custom-nav-item" data-layout-id="nav-mode-switch" data-layout-label="Board Mode" role="group" aria-label="Board Mode">
         <button id="btn-mode-blackboard" class="mode-btn active" type="button" data-mode="blackboard" title="Blackboard Mode (Dark Green Chalkboard)" aria-pressed="true">
           <span class="mode-dot blackboard-dot" aria-hidden="true"></span>
           <span class="mode-label">Blackboard</span>
@@ -88,23 +88,21 @@
       </div>
     </div>
 
-    <div class="top-bar-group top-bar-right">
-      <div class="undo-redo-group" role="group" aria-label="History">
-        <button id="btn-undo" class="icon-btn" type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9 14L4 9l5-5"></path>
-            <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"></path>
-          </svg>
-        </button>
-        <button id="btn-redo" class="icon-btn" type="button" title="Redo (Ctrl+Y)" aria-label="Redo" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M15 14l5-5-5-5"></path>
-            <path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"></path>
-          </svg>
-        </button>
-      </div>
+    <div class="top-bar-group top-bar-right" data-layout-zone="right">
+      <button id="btn-undo" class="icon-btn nav-history-btn custom-nav-item" data-layout-id="nav-undo" data-layout-label="Undo" type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 14L4 9l5-5"></path>
+          <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"></path>
+        </svg>
+      </button>
+      <button id="btn-redo" class="icon-btn nav-history-btn custom-nav-item" data-layout-id="nav-redo" data-layout-label="Redo" type="button" title="Redo (Ctrl+Y)" aria-label="Redo" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 14l5-5-5-5"></path>
+          <path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"></path>
+        </svg>
+      </button>
 
-      <button id="btn-background" class="icon-btn has-label" type="button" title="Teaching Backgrounds" aria-label="Teaching Backgrounds" aria-expanded="false">
+      <button id="btn-background" class="icon-btn has-label custom-nav-item" data-layout-id="nav-background" data-layout-label="Background" type="button" title="Teaching Backgrounds" aria-label="Teaching Backgrounds" aria-expanded="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="3" y="3" width="18" height="18" rx="2"></rect>
           <path d="M3 9h18"></path>
@@ -115,7 +113,16 @@
         <span class="btn-label hide-tablet">Background</span>
       </button>
 
-      <button id="btn-export" class="icon-btn has-label" type="button" title="Export PNG or PDF" aria-label="Export Board" aria-expanded="false">
+      <button id="btn-import" class="icon-btn has-label custom-nav-item" data-layout-id="nav-import" data-layout-label="Import" type="button" title="Import Image or PDF" aria-label="Import Image or PDF" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="17 8 12 3 7 8"></polyline>
+          <line x1="12" y1="3" x2="12" y2="15"></line>
+        </svg>
+        <span class="btn-label hide-tablet">Import</span>
+      </button>
+
+      <button id="btn-export" class="icon-btn has-label custom-nav-item" data-layout-id="nav-export" data-layout-label="Export" type="button" title="Export PNG or PDF" aria-label="Export Board" aria-expanded="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
           <polyline points="7 10 12 15 17 10"></polyline>
@@ -124,7 +131,7 @@
         <span class="btn-label hide-tablet">Export</span>
       </button>
 
-      <button id="btn-clear" class="icon-btn has-label danger-hover" type="button" title="Clear Entire Page" aria-label="Clear Entire Page">
+      <button id="btn-clear" class="icon-btn has-label danger-hover custom-nav-item" data-layout-id="nav-clear" data-layout-label="Clear Page" type="button" title="Clear Entire Page" aria-label="Clear Entire Page">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
           <polyline points="14 2 14 8 20 8"></polyline>
@@ -134,7 +141,7 @@
         <span class="btn-label hide-tablet">Clear Entire Page</span>
       </button>
 
-      <div id="ui-zoom-group" class="ui-zoom-group" role="group" aria-label="Interface UI Zoom">
+      <div id="ui-zoom-group" class="ui-zoom-group custom-nav-item" data-layout-id="nav-ui-zoom" data-layout-label="UI Zoom" role="group" aria-label="Interface UI Zoom">
         <span class="ui-zoom-label" aria-hidden="true">UI</span>
         <button id="btn-ui-zoom-out" class="icon-btn compact ui-zoom-btn" type="button" title="UI Zoom Out (Ctrl+Alt+-)" aria-label="UI Zoom Out">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
@@ -150,14 +157,29 @@
         </button>
       </div>
 
-      <button id="btn-shortcuts" class="icon-btn hide-mobile" type="button" title="Keyboard Shortcuts" aria-label="Keyboard Shortcuts">
+      <div id="orientation-control" class="orientation-control custom-nav-item" data-layout-id="nav-orientation" data-layout-label="Orientation" role="group" aria-label="Layout Orientation">
+        <button id="btn-orientation" class="icon-btn compact orientation-btn" type="button" title="Switch Layout Orientation" aria-label="Switch Orientation">
+          <svg class="icon-orient-portrait hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="6" y="2" width="12" height="20" rx="2"></rect>
+            <line x1="12" y1="18" x2="12.01" y2="18"></line>
+          </svg>
+          <svg class="icon-orient-landscape" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="6" width="20" height="12" rx="2"></rect>
+            <line x1="18" y1="12" x2="18.01" y2="12"></line>
+          </svg>
+          <span id="orientation-label" class="btn-label orient-label hide-tablet">Landscape</span>
+        </button>
+        <button id="btn-orientation-auto" class="orient-auto-btn active" type="button" title="Auto-adapt layout to device viewport orientation" aria-pressed="true">Auto</button>
+      </div>
+
+      <button id="btn-shortcuts" class="icon-btn hide-mobile custom-nav-item" data-layout-id="nav-shortcuts" data-layout-label="Shortcuts" type="button" title="Keyboard Shortcuts" aria-label="Keyboard Shortcuts">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="2" y="6" width="20" height="12" rx="2"></rect>
           <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"></path>
         </svg>
       </button>
 
-      <button id="btn-install-app" class="icon-btn hide-mobile" type="button" title="Install App &amp; Offline Mode" aria-label="Install SmartBoard App">
+      <button id="btn-install-app" class="icon-btn hide-mobile custom-nav-item" data-layout-id="nav-install" data-layout-label="Install App" type="button" title="Install App &amp; Offline Mode" aria-label="Install SmartBoard App">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="4" y="2" width="16" height="20" rx="2"></rect>
           <path d="M12 7v7"></path>
@@ -166,7 +188,7 @@
         </svg>
       </button>
 
-      <button id="btn-fullscreen" class="icon-btn" type="button" title="Toggle Full-Screen Mode" aria-label="Toggle Full-Screen Mode" aria-pressed="false">
+      <button id="btn-fullscreen" class="icon-btn custom-nav-item" data-layout-id="nav-fullscreen" data-layout-label="Fullscreen" type="button" title="Toggle Full-Screen Mode" aria-label="Toggle Full-Screen Mode" aria-pressed="false">
         <svg class="icon-enter-fs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <polyline points="15 3 21 3 21 9"></polyline>
           <polyline points="9 21 3 21 3 15"></polyline>
@@ -187,117 +209,141 @@
   <main id="workspace" class="workspace">
     <!-- Primary Tool Dock (Side toolbar on desktop, compact bottom toolbar on mobile) -->
     <nav id="tool-dock" class="tool-dock" aria-label="Drawing Tools">
-      <div class="tool-dock-scroll">
-        <button class="tool-btn" type="button" data-tool="select" title="Select / Move / Edit (V)" aria-label="Select and Move Tool" aria-pressed="false">
+      <div class="tool-dock-scroll" data-layout-zone="sidebar">
+        <section class="sidebar-section" data-layout-group="sec-writing" data-layout-label="Writing Tools">
+          <div class="sidebar-group-handle" title="Drag to reorder group">Tools</div>
+          <div class="sidebar-section-items">
+            <button class="tool-btn custom-side-item" type="button" data-tool="select" data-layout-id="tool-select" data-layout-label="Select" title="Select / Move / Edit (V)" aria-label="Select and Move Tool" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 3l14 9-6.5 1.8L9 20z"></path>
+              </svg>
+              <span class="tool-name">Select</span>
+            </button>
+
+            <button id="btn-dock-delete" class="tool-btn danger-tool custom-side-item" type="button" data-layout-id="tool-delete" data-layout-label="Delete" title="Delete Selected Elements (Delete)" aria-label="Delete Selected Elements" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+              </svg>
+              <span class="tool-name">Delete</span>
+            </button>
+
+            <button class="tool-btn active custom-side-item" type="button" data-tool="pen" data-layout-id="tool-pen" data-layout-label="Pen" title="Pen (P)" aria-label="Pen Tool" aria-pressed="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 19l7-7 3 3-7 7-3-3z"></path>
+                <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path>
+                <path d="M2 2l7.586 7.586"></path>
+                <circle cx="11" cy="11" r="1.5"></circle>
+              </svg>
+              <span class="tool-name">Pen</span>
+            </button>
+
+            <button class="tool-btn custom-side-item" type="button" data-tool="chalk" data-layout-id="tool-chalk" data-layout-label="Chalk" title="Chalk (C)" aria-label="Chalk Tool" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18.5 3.5a2.12 2.12 0 0 1 3 3L8 20l-4.5 1 1-4.5L18.5 3.5z"></path>
+                <path d="M14 8l3 3"></path>
+                <path d="M4 21h16" stroke-dasharray="2 2.5"></path>
+              </svg>
+              <span class="tool-name">Chalk</span>
+            </button>
+
+            <button class="tool-btn custom-side-item" type="button" data-tool="pencil" data-layout-id="tool-pencil" data-layout-label="Pencil" title="Pencil" aria-label="Pencil Tool" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path>
+                <path d="m15 5 4 4"></path>
+              </svg>
+              <span class="tool-name">Pencil</span>
+            </button>
+
+            <button class="tool-btn custom-side-item" type="button" data-tool="highlighter" data-layout-id="tool-highlighter" data-layout-label="Highlight" title="Highlighter (H)" aria-label="Highlighter Tool" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m9 11-6 6v3h9l3-3"></path>
+                <path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"></path>
+              </svg>
+              <span class="tool-name">Highlight</span>
+            </button>
+
+            <button id="btn-tool-eraser" class="tool-btn custom-side-item" type="button" data-tool="eraser" data-layout-id="tool-eraser" data-layout-label="Eraser" title="Eraser Settings (E)" aria-label="Eraser Tool" aria-pressed="false" aria-expanded="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"></path>
+                <path d="M22 21H7"></path>
+                <path d="m5 11 9 9"></path>
+              </svg>
+              <span class="tool-name">Eraser</span>
+              <span id="eraser-shape-badge" class="eraser-shape-badge circle" aria-hidden="true"></span>
+              <span class="sub-indicator" aria-hidden="true"></span>
+            </button>
+          </div>
+        </section>
+
+        <section class="sidebar-section" data-layout-group="sec-geometry" data-layout-label="Create & Navigation">
+          <div class="sidebar-group-handle" title="Drag to reorder group">Create</div>
+          <div class="sidebar-section-items">
+            <button id="btn-tool-shapes" class="tool-btn custom-side-item" type="button" data-tool="shape" data-layout-id="tool-shapes" data-layout-label="Shapes" title="Shapes (L for Line)" aria-label="Shape Tools" aria-pressed="false" aria-expanded="false">
+              <svg id="active-shape-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="11" height="11" rx="1.5"></rect>
+                <circle cx="16.5" cy="16.5" r="4.5"></circle>
+              </svg>
+              <span class="tool-name">Shapes</span>
+              <span class="sub-indicator" aria-hidden="true"></span>
+            </button>
+
+            <button id="btn-tool-instruments" class="tool-btn custom-side-item" type="button" data-layout-id="tool-instruments" data-layout-label="Geometry" title="Geometry Instruments (G)" aria-label="Geometry Instruments" aria-pressed="false" aria-expanded="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 6 6 21"></path>
+                <path d="M18 3 3 18l3 3L21 6z"></path>
+                <path d="m14 7 1.5 1.5"></path>
+                <path d="m11 10 1.5 1.5"></path>
+                <path d="m8 13 1.5 1.5"></path>
+              </svg>
+              <span class="tool-name">Geometry</span>
+              <span id="instruments-active-badge" class="eraser-shape-badge circle hidden" aria-hidden="true"></span>
+              <span class="sub-indicator" aria-hidden="true"></span>
+            </button>
+
+            <button class="tool-btn custom-side-item" type="button" data-tool="text" data-layout-id="tool-text" data-layout-label="Text" title="Text &amp; Math (T)" aria-label="Text and Mathematics Tool" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="4 7 4 4 20 4 20 7"></polyline>
+                <line x1="9" y1="20" x2="15" y2="20"></line>
+                <line x1="12" y1="4" x2="12" y2="20"></line>
+              </svg>
+              <span class="tool-name">Text</span>
+            </button>
+
+            <button class="tool-btn custom-side-item" type="button" data-tool="pan" data-layout-id="tool-pan" data-layout-label="Pan" title="Pan Canvas (Hold Space)" aria-label="Pan Canvas Tool" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"></path>
+                <path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"></path>
+                <path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"></path>
+                <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"></path>
+              </svg>
+              <span class="tool-name">Pan</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="sidebar-section" data-layout-group="sec-style" data-layout-label="Appearance">
+          <div class="sidebar-group-handle" title="Drag to reorder group">Style</div>
+          <div class="sidebar-section-items">
+            <!-- Style & Color Trigger (especially convenient on mobile and compact viewports) -->
+            <button id="btn-style-popover" class="tool-btn style-trigger-btn custom-side-item" data-layout-id="tool-style" data-layout-label="Style" type="button" title="Color, Thickness &amp; Opacity" aria-label="Brush Color, Size and Opacity" aria-expanded="false">
+              <span id="style-swatch-dot" class="style-swatch-dot" aria-hidden="true"></span>
+              <span id="style-size-badge" class="tool-name">4px</span>
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <!-- Fixed Bottom Edit Layout Trigger -->
+      <div class="tool-dock-footer">
+        <button id="btn-edit-layout" class="tool-btn edit-layout-btn" type="button" title="Customize UI Layout, Drag &amp; Drop &amp; Resize Controls" aria-label="Edit Layout" aria-pressed="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M5 3l14 9-6.5 1.8L9 20z"></path>
+            <rect x="3" y="3" width="7" height="7" rx="1.2"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1.2"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1.2"></rect>
+            <path d="M14 17.5h7M17.5 14v7"></path>
           </svg>
-          <span class="tool-name">Select</span>
-        </button>
-
-        <button id="btn-dock-delete" class="tool-btn danger-tool" type="button" title="Delete Selected Elements (Delete)" aria-label="Delete Selected Elements" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="3 6 5 6 21 6"></polyline>
-            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-          </svg>
-          <span class="tool-name">Delete</span>
-        </button>
-
-        <button class="tool-btn active" type="button" data-tool="pen" title="Pen (P)" aria-label="Pen Tool" aria-pressed="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 19l7-7 3 3-7 7-3-3z"></path>
-            <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path>
-            <path d="M2 2l7.586 7.586"></path>
-            <circle cx="11" cy="11" r="1.5"></circle>
-          </svg>
-          <span class="tool-name">Pen</span>
-        </button>
-
-        <button class="tool-btn" type="button" data-tool="chalk" title="Chalk (C)" aria-label="Chalk Tool" aria-pressed="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M18.5 3.5a2.12 2.12 0 0 1 3 3L8 20l-4.5 1 1-4.5L18.5 3.5z"></path>
-            <path d="M14 8l3 3"></path>
-            <path d="M4 21h16" stroke-dasharray="2 2.5"></path>
-          </svg>
-          <span class="tool-name">Chalk</span>
-        </button>
-
-        <button class="tool-btn" type="button" data-tool="pencil" title="Pencil" aria-label="Pencil Tool" aria-pressed="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path>
-            <path d="m15 5 4 4"></path>
-          </svg>
-          <span class="tool-name">Pencil</span>
-        </button>
-
-        <button class="tool-btn" type="button" data-tool="highlighter" title="Highlighter (H)" aria-label="Highlighter Tool" aria-pressed="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="m9 11-6 6v3h9l3-3"></path>
-            <path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"></path>
-          </svg>
-          <span class="tool-name">Highlight</span>
-        </button>
-
-        <button id="btn-tool-eraser" class="tool-btn" type="button" data-tool="eraser" title="Eraser Settings (E)" aria-label="Eraser Tool" aria-pressed="false" aria-expanded="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"></path>
-            <path d="M22 21H7"></path>
-            <path d="m5 11 9 9"></path>
-          </svg>
-          <span class="tool-name">Eraser</span>
-          <span id="eraser-shape-badge" class="eraser-shape-badge circle" aria-hidden="true"></span>
-          <span class="sub-indicator" aria-hidden="true"></span>
-        </button>
-
-        <div class="tool-divider" aria-hidden="true"></div>
-
-        <button id="btn-tool-shapes" class="tool-btn" type="button" data-tool="shape" title="Shapes (L for Line)" aria-label="Shape Tools" aria-pressed="false" aria-expanded="false">
-          <svg id="active-shape-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="3" width="11" height="11" rx="1.5"></rect>
-            <circle cx="16.5" cy="16.5" r="4.5"></circle>
-          </svg>
-          <span class="tool-name">Shapes</span>
-          <span class="sub-indicator" aria-hidden="true"></span>
-        </button>
-
-        <button id="btn-tool-instruments" class="tool-btn" type="button" title="Geometry Instruments (G)" aria-label="Geometry Instruments" aria-pressed="false" aria-expanded="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 6 6 21"></path>
-            <path d="M18 3 3 18l3 3L21 6z"></path>
-            <path d="m14 7 1.5 1.5"></path>
-            <path d="m11 10 1.5 1.5"></path>
-            <path d="m8 13 1.5 1.5"></path>
-          </svg>
-          <span class="tool-name">Geometry</span>
-          <span id="instruments-active-badge" class="eraser-shape-badge circle hidden" aria-hidden="true"></span>
-          <span class="sub-indicator" aria-hidden="true"></span>
-        </button>
-
-        <button class="tool-btn" type="button" data-tool="text" title="Text &amp; Math (T)" aria-label="Text and Mathematics Tool" aria-pressed="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="4 7 4 4 20 4 20 7"></polyline>
-            <line x1="9" y1="20" x2="15" y2="20"></line>
-            <line x1="12" y1="4" x2="12" y2="20"></line>
-          </svg>
-          <span class="tool-name">Text</span>
-        </button>
-
-        <button class="tool-btn" type="button" data-tool="pan" title="Pan Canvas (Hold Space)" aria-label="Pan Canvas Tool" aria-pressed="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"></path>
-            <path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"></path>
-            <path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"></path>
-            <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"></path>
-          </svg>
-          <span class="tool-name">Pan</span>
-        </button>
-
-        <div class="tool-divider" aria-hidden="true"></div>
-
-        <!-- Style & Color Trigger (especially convenient on mobile and compact viewports) -->
-        <button id="btn-style-popover" class="tool-btn style-trigger-btn" type="button" title="Color, Thickness &amp; Opacity" aria-label="Brush Color, Size and Opacity" aria-expanded="false">
-          <span id="style-swatch-dot" class="style-swatch-dot" aria-hidden="true"></span>
-          <span id="style-size-badge" class="tool-name">4px</span>
+          <span class="tool-name">Edit Layout</span>
         </button>
       </div>
     </nav>
@@ -305,9 +351,15 @@
     <!-- Canvas Stage -->
     <section id="canvas-stage" class="canvas-stage" aria-label="Drawing Canvas Area">
       <canvas id="board-canvas"></canvas>
+      <div id="drop-zone-overlay" class="drop-zone-overlay hidden" aria-hidden="true">
+        <div class="drop-zone-card">
+          <strong>Drop Image or PDF to Import</strong>
+          <span>PNG, JPG, WEBP, GIF, or Multi-Page PDF</span>
+        </div>
+      </div>
 
       <!-- Quick Contextual Style Bar (Desktop quick access) -->
-      <div id="quick-props-bar" class="quick-props-bar" role="region" aria-label="Quick Tool Properties">
+      <div id="quick-props-bar" class="quick-props-bar custom-panel-item" data-layout-id="panel-quickbar" data-layout-label="Quick Toolbar" role="region" aria-label="Quick Tool Properties">
         <div id="quick-brush-controls" class="quick-brush-controls">
           <div id="quick-color-swatches" class="swatch-row" role="group" aria-label="Color Palette"></div>
           <label class="custom-color-wrap" title="Custom Color">
@@ -478,6 +530,29 @@
             <span>Delete Selected</span>
           </button>
         </div>
+        <div id="quick-media-controls" class="quick-media-controls hidden">
+          <div class="prop-sep" aria-hidden="true"></div>
+          <span id="quick-media-name" class="prop-chip-label">Image</span>
+          <div id="pdf-nav-wrap" class="pdf-nav-wrap hidden" role="group" aria-label="PDF Page Navigation">
+            <button id="btn-pdf-prev" class="mini-action-btn" type="button" title="Previous PDF Page">&lsaquo;</button>
+            <input id="pdf-page-input" class="pdf-page-input" type="number" min="1" value="1" aria-label="PDF Page Number" />
+            <span id="pdf-total-pages" class="prop-value">/ 1</span>
+            <button id="btn-pdf-next" class="mini-action-btn" type="button" title="Next PDF Page">&rsaquo;</button>
+            <button id="btn-pdf-zoom-out" class="mini-action-btn" type="button" title="PDF Zoom Out">-</button>
+            <span id="pdf-zoom-readout" class="prop-value">100%</span>
+            <button id="btn-pdf-zoom-in" class="mini-action-btn" type="button" title="PDF Zoom In">+</button>
+          </div>
+          <button id="btn-media-fit-page" class="mini-action-btn" type="button" title="Fit Page to Visible Canvas">Fit View</button>
+          <button id="btn-media-fit-width" class="mini-action-btn" type="button" title="Fit Width to Visible Canvas">Fit Width</button>
+          <button id="btn-media-orig-size" class="mini-action-btn" type="button" title="Actual Size (1:1)">Actual Size</button>
+          <button id="btn-media-center" class="mini-action-btn" type="button" title="Center Page in Visible Canvas">Center</button>
+          <button id="btn-media-rotate" class="mini-action-btn" type="button" title="Rotate +15°">+15°</button>
+          <button id="btn-media-forward" class="mini-action-btn" type="button" title="Bring Forward">Fwd</button>
+          <button id="btn-media-backward" class="mini-action-btn" type="button" title="Send Backward">Back</button>
+          <button id="btn-media-lock" class="mini-action-btn" type="button" title="Lock/Unlock Imported Content" aria-pressed="false">Lock</button>
+          <button id="btn-media-vis" class="mini-action-btn" type="button" title="Hide/Show Imported Content">Hide</button>
+          <button id="btn-media-delete" class="mini-action-btn danger" type="button" title="Delete Imported Item Only (Keep Annotations)">Remove Media</button>
+        </div>
       </div>
 
       <!-- Inline Text & Math Editor Overlay -->
@@ -550,7 +625,7 @@
       </button>
 
       <!-- Zoom & Navigation HUD -->
-      <div id="zoom-hud" class="zoom-hud" role="group" aria-label="Zoom and Navigation">
+      <div id="zoom-hud" class="zoom-hud custom-panel-item" data-layout-id="panel-zoom-hud" data-layout-label="Zoom HUD" role="group" aria-label="Zoom and Navigation">
         <button id="btn-zoom-out" class="zoom-btn" type="button" title="Zoom Out" aria-label="Zoom Out">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
             <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -574,6 +649,71 @@
       </div>
     </section>
   </main>
+
+  <!-- UI Layout Editor Floating Bar (only visible during Edit Layout mode) -->
+  <div id="layout-editor-bar" class="layout-editor-bar hidden" role="region" aria-label="UI Layout Customization Controls">
+    <div class="layout-editor-header">
+      <div class="layout-editor-title">
+        <span class="edit-live-dot" aria-hidden="true"></span>
+        <strong>Edit Layout Mode</strong>
+        <span id="layout-selected-chip" class="layout-selected-chip">Tap any navbar, sidebar item, group, or toolbar</span>
+      </div>
+      <div class="layout-editor-actions">
+        <button id="btn-layout-reset" class="mini-action-btn danger" type="button" title="Restore Default Layout">Reset Layout</button>
+        <button id="btn-layout-cancel" class="mini-action-btn" type="button" title="Discard Unsaved Changes">Cancel</button>
+        <button id="btn-layout-save" class="mini-action-btn primary" type="button" title="Save Customized Layout">Save Layout</button>
+      </div>
+    </div>
+    <div id="layout-inspector-controls" class="layout-inspector-controls">
+      <div id="layout-inspector-empty" class="layout-inspector-hint">Drag buttons or tool groups to rearrange. Click an element or drag its corner handle to resize Width, Height, Icon, Text, or Gap spacing.</div>
+      <div id="layout-item-fields" class="layout-item-fields hidden">
+        <div class="layout-ctrl-group">
+          <span class="layout-ctrl-label">Size</span>
+          <button id="btn-item-scale-down" class="mini-action-btn" type="button" title="Decrease Overall Element Size">-</button>
+          <button id="btn-item-scale-up" class="mini-action-btn" type="button" title="Increase Overall Element Size">+</button>
+        </div>
+        <label id="wrap-item-w" class="layout-ctrl-group">
+          <span class="layout-ctrl-label">W</span>
+          <input id="inp-item-w" type="range" min="28" max="260" step="2" aria-label="Element Width" />
+          <span id="val-item-w" class="mono-val">Auto</span>
+        </label>
+        <label id="wrap-item-h" class="layout-ctrl-group">
+          <span class="layout-ctrl-label">H</span>
+          <input id="inp-item-h" type="range" min="26" max="120" step="2" aria-label="Element Height" />
+          <span id="val-item-h" class="mono-val">Auto</span>
+        </label>
+        <label id="wrap-item-icon" class="layout-ctrl-group">
+          <span class="layout-ctrl-label">Icon</span>
+          <input id="inp-item-icon" type="range" min="11" max="36" step="1" aria-label="Icon Size" />
+          <span id="val-item-icon" class="mono-val">18px</span>
+        </label>
+        <label id="wrap-item-font" class="layout-ctrl-group">
+          <span class="layout-ctrl-label">Text</span>
+          <input id="inp-item-font" type="range" min="8" max="20" step="1" aria-label="Text Size" />
+          <span id="val-item-font" class="mono-val">12px</span>
+        </label>
+        <label id="wrap-item-gap" class="layout-ctrl-group">
+          <span class="layout-ctrl-label">Gap</span>
+          <input id="inp-item-gap" type="range" min="0" max="56" step="2" aria-label="Spacing Gap" />
+          <span id="val-item-gap" class="mono-val">0px</span>
+        </label>
+        <label id="wrap-group-cols" class="layout-ctrl-group hidden">
+          <span class="layout-ctrl-label">Cols</span>
+          <button id="btn-group-cols-toggle" class="mini-action-btn" type="button" title="Toggle 1 or 2 Column Group">1 Col</button>
+        </label>
+        <label id="wrap-panel-maxw" class="layout-ctrl-group hidden">
+          <span class="layout-ctrl-label">Panel W</span>
+          <input id="inp-panel-maxw" type="range" min="260" max="1080" step="10" aria-label="Panel Max Width" />
+          <span id="val-panel-maxw" class="mono-val">Auto</span>
+        </label>
+        <div class="layout-ctrl-group">
+          <button id="btn-item-move-prev" class="mini-action-btn" type="button" title="Move Earlier">&lsaquo; Move</button>
+          <button id="btn-item-move-next" class="mini-action-btn" type="button" title="Move Later">Move &rsaquo;</button>
+          <button id="btn-item-reset-one" class="mini-action-btn" type="button" title="Reset Selected Item Style">Reset Item</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Popovers -->
   <div id="popover-backdrop" class="popover-backdrop hidden"></div>
@@ -1102,6 +1242,56 @@
     </div>
   </div>
 
+  <!-- Import Image & PDF Popover -->
+  <div id="popover-import" class="popover-panel hidden" role="dialog" aria-label="Import Image or PDF">
+    <div class="popover-header">
+      <span>Import Image or PDF</span>
+    </div>
+    <input id="file-input-image" type="file" class="hidden" accept="image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif" multiple />
+    <input id="file-input-pdf" type="file" class="hidden" accept="application/pdf,.pdf" />
+
+    <div class="popover-section">
+      <div class="popover-label">Images (PNG, JPG, WEBP, GIF)</div>
+      <button id="btn-import-image" class="export-action-btn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+        <div>
+          <strong>Choose Image(s)</strong>
+          <small>Multiple PNG, JPG, WEBP or GIF</small>
+        </div>
+      </button>
+    </div>
+
+    <div class="popover-section">
+      <div class="popover-label">PDF Document Mode</div>
+      <div class="fill-mode-group full-width" role="group" aria-label="PDF Import Mode">
+        <button class="pdf-mode-btn active" type="button" data-pdf-mode="pages" aria-pressed="true">Board Pages</button>
+        <button class="pdf-mode-btn" type="button" data-pdf-mode="object" aria-pressed="false">Canvas Object</button>
+      </div>
+      <label class="grid-check-item">
+        <input id="chk-import-lock" type="checkbox" />
+        <span>Lock imported item behind annotations</span>
+      </label>
+      <button id="btn-import-pdf" class="export-action-btn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="13" y2="17"></line></svg>
+        <div>
+          <strong>Choose PDF Document</strong>
+          <small>Multi-page PDF with annotation layers</small>
+        </div>
+      </button>
+    </div>
+
+    <div id="import-progress-wrap" class="import-progress-wrap hidden">
+      <div id="import-progress-text" class="popover-hint">Importing...</div>
+      <div class="import-progress-track"><div id="import-progress-bar" class="import-progress-bar"></div></div>
+    </div>
+
+    <div class="popover-section">
+      <div class="popover-label">Imported Layers on This Page</div>
+      <div id="media-layers-list" class="media-layers-list"></div>
+    </div>
+    <p class="popover-hint">Tip: Drag &amp; drop images or PDFs directly onto the board anytime.</p>
+  </div>
+
   <!-- Export Popover -->
   <div id="popover-export" class="popover-panel hidden" role="dialog" aria-label="Export Options">
     <div class="popover-header">
@@ -1127,6 +1317,13 @@
         <div>
           <strong>Export Current Page as PDF</strong>
           <small>Single-page PDF export</small>
+        </div>
+      </button>
+      <button id="btn-export-original-pdf" class="export-action-btn hidden" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><polyline points="10 15 12 17 14 15"></polyline></svg>
+        <div>
+          <strong>Download Original PDF</strong>
+          <small>Untouched source PDF document</small>
         </div>
       </button>
     </div>
@@ -1250,6 +1447,21 @@
     </form>
   </div>
 
+  <!-- Reset Layout Confirmation Modal -->
+  <div id="modal-confirm-reset-layout" class="modal-dialog modal-sm hidden" role="alertdialog" aria-modal="true" aria-labelledby="modal-reset-layout-title">
+    <div class="modal-header">
+      <h2 id="modal-reset-layout-title">Reset UI Layout?</h2>
+      <button class="modal-close-btn" type="button" data-close-modal="modal-confirm-reset-layout" aria-label="Cancel">&times;</button>
+    </div>
+    <p class="modal-body-text">
+      Restore the navbar, sidebar tool groups, spacing, and button sizes back to the original default arrangement?
+    </p>
+    <div class="modal-footer">
+      <button class="fmt-btn" type="button" data-close-modal="modal-confirm-reset-layout">Cancel</button>
+      <button id="btn-confirm-reset-layout" class="fmt-btn danger" type="button">Reset Layout</button>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
@@ -1265,8 +1477,11 @@
   <script defer src="js/instruments.js"></script>
   <script defer src="js/text-tools.js"></script>
   <script defer src="js/equation-editor.js"></script>
+  <script defer src="js/vendor/pdf.min.js"></script>
+  <script defer src="js/media-import.js"></script>
   <script defer src="js/export.js"></script>
   <script defer src="js/shortcuts.js"></script>
+  <script defer src="js/ui-customizer.js"></script>
   <script defer src="js/app.js"></script>
 </body>
 </html>

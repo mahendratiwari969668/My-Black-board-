@@ -86,6 +86,7 @@
     dom.btnInstallApp = document.getElementById('btn-install-app');
     dom.btnFullscreen = document.getElementById('btn-fullscreen');
     dom.btnExitFsFloat = document.getElementById('btn-exit-fullscreen-float');
+    dom.btnEditLayout = document.getElementById('btn-edit-layout');
     dom.btnBoards = document.getElementById('btn-boards');
 
     dom.toolButtons = document.querySelectorAll('.tool-btn[data-tool]');
@@ -232,7 +233,42 @@
     dom.btnPopoverInstHideAll = document.getElementById('btn-popover-inst-hide-all');
     dom.shapeFillColor = document.getElementById('shape-fill-color');
     dom.popoverBackgrounds = document.getElementById('popover-backgrounds');
+    dom.popoverImport = document.getElementById('popover-import');
+    dom.btnImport = document.getElementById('btn-import');
+    dom.fileInputImage = document.getElementById('file-input-image');
+    dom.fileInputPdf = document.getElementById('file-input-pdf');
+    dom.btnImportImage = document.getElementById('btn-import-image');
+    dom.btnImportPdf = document.getElementById('btn-import-pdf');
+    dom.chkImportLock = document.getElementById('chk-import-lock');
+    dom.importProgressWrap = document.getElementById('import-progress-wrap');
+    dom.importProgressText = document.getElementById('import-progress-text');
+    dom.importProgressBar = document.getElementById('import-progress-bar');
+    dom.mediaLayersList = document.getElementById('media-layers-list');
+    dom.dropZoneOverlay = document.getElementById('drop-zone-overlay');
+
+    dom.quickMediaControls = document.getElementById('quick-media-controls');
+    dom.quickMediaName = document.getElementById('quick-media-name');
+    dom.pdfNavWrap = document.getElementById('pdf-nav-wrap');
+    dom.btnPdfPrev = document.getElementById('btn-pdf-prev');
+    dom.pdfPageInput = document.getElementById('pdf-page-input');
+    dom.pdfTotalPages = document.getElementById('pdf-total-pages');
+    dom.btnPdfNext = document.getElementById('btn-pdf-next');
+    dom.btnPdfZoomOut = document.getElementById('btn-pdf-zoom-out');
+    dom.pdfZoomReadout = document.getElementById('pdf-zoom-readout');
+    dom.btnPdfZoomIn = document.getElementById('btn-pdf-zoom-in');
+    dom.btnMediaFitPage = document.getElementById('btn-media-fit-page');
+    dom.btnMediaFitWidth = document.getElementById('btn-media-fit-width');
+    dom.btnMediaOrigSize = document.getElementById('btn-media-orig-size');
+    dom.btnMediaCenter = document.getElementById('btn-media-center');
+    dom.btnMediaRotate = document.getElementById('btn-media-rotate');
+    dom.btnMediaForward = document.getElementById('btn-media-forward');
+    dom.btnMediaBackward = document.getElementById('btn-media-backward');
+    dom.btnMediaLock = document.getElementById('btn-media-lock');
+    dom.btnMediaVis = document.getElementById('btn-media-vis');
+    dom.btnMediaDelete = document.getElementById('btn-media-delete');
+
     dom.popoverExport = document.getElementById('popover-export');
+    dom.btnExportOriginalPdf = document.getElementById('btn-export-original-pdf');
 
     dom.zoomReadout = document.getElementById('btn-zoom-reset');
     dom.btnZoomIn = document.getElementById('btn-zoom-in');
@@ -243,6 +279,12 @@
     dom.uiZoomReadout = document.getElementById('btn-ui-zoom-reset');
     dom.btnUiZoomIn = document.getElementById('btn-ui-zoom-in');
     dom.btnUiZoomOut = document.getElementById('btn-ui-zoom-out');
+
+    dom.btnOrientation = document.getElementById('btn-orientation');
+    dom.btnOrientationAuto = document.getElementById('btn-orientation-auto');
+    dom.orientationLabel = document.getElementById('orientation-label');
+    dom.iconOrientPortrait = document.querySelector('.icon-orient-portrait');
+    dom.iconOrientLandscape = document.querySelector('.icon-orient-landscape');
 
     dom.modalBackdrop = document.getElementById('modal-backdrop');
     dom.modalPages = document.getElementById('modal-pages');
@@ -719,6 +761,48 @@
     requestAnimationFrame(() => {
       if (SmartBoard.Canvas) SmartBoard.Canvas.resize();
     });
+  }
+
+  function resolveOrientation(mode = prefs?.orientationMode || 'auto') {
+    if (mode === 'portrait' || mode === 'landscape') return mode;
+    return global.innerWidth >= global.innerHeight ? 'landscape' : 'portrait';
+  }
+
+  function syncOrientationUI(mode, resolved) {
+    const isPortrait = resolved === 'portrait';
+    const isAuto = mode === 'auto';
+    if (dom.iconOrientPortrait) dom.iconOrientPortrait.classList.toggle('hidden', !isPortrait);
+    if (dom.iconOrientLandscape) dom.iconOrientLandscape.classList.toggle('hidden', isPortrait);
+    if (dom.orientationLabel) dom.orientationLabel.textContent = isPortrait ? 'Portrait' : 'Landscape';
+    if (dom.btnOrientation) {
+      const nextLabel = isPortrait ? 'Landscape' : 'Portrait';
+      dom.btnOrientation.title = `Current: ${isPortrait ? 'Portrait' : 'Landscape'}${isAuto ? ' (Auto)' : ' (Locked)'} – Switch to ${nextLabel}`;
+      dom.btnOrientation.setAttribute('aria-label', `Orientation: ${isPortrait ? 'Portrait' : 'Landscape'}. Switch to ${nextLabel}`);
+    }
+    if (dom.btnOrientationAuto) {
+      dom.btnOrientationAuto.classList.toggle('active', isAuto);
+      dom.btnOrientationAuto.setAttribute('aria-pressed', String(isAuto));
+    }
+  }
+
+  function applyOrientationLayout({ save = false } = {}) {
+    const mode = prefs?.orientationMode || 'auto';
+    const resolved = resolveOrientation(mode);
+    document.body.classList.toggle('layout-portrait', resolved === 'portrait');
+    document.body.classList.toggle('layout-landscape', resolved === 'landscape');
+    document.body.classList.toggle('orientation-manual', mode !== 'auto');
+    document.body.dataset.orientation = resolved;
+    syncOrientationUI(mode, resolved);
+    if (save && prefs) SmartBoard.Storage.savePrefs(prefs);
+    if (openPopoverId) closePopovers();
+    requestAnimationFrame(() => {
+      if (SmartBoard.Canvas) SmartBoard.Canvas.resize();
+    });
+  }
+
+  function setOrientationMode(mode) {
+    prefs.orientationMode = (mode === 'portrait' || mode === 'landscape') ? mode : 'auto';
+    applyOrientationLayout({ save: true });
   }
 
   function syncToolUI() {
@@ -1222,6 +1306,7 @@
       syncGeometryUI();
       syncGeom3DUI();
       syncGraphingUI();
+      syncMediaUI();
       return;
     }
 
@@ -1242,6 +1327,310 @@
     syncGeometryUI();
     syncGeom3DUI();
     syncGraphingUI();
+    syncMediaUI();
+  }
+
+  function getActiveMediaTarget(page = getActivePage()) {
+    if (!page || !Array.isArray(page.objects)) return null;
+    if (selectedIds.length === 1) {
+      const sel = page.objects.find((o) => o.id === selectedIds[0]);
+      if (sel && sel.type === 'media') return sel;
+    }
+    const pdfItem = page.objects.find((o) => o.type === 'media' && o.mediaKind === 'pdf-page');
+    if (pdfItem) return pdfItem;
+    return page.objects.find((o) => o.type === 'media') || null;
+  }
+
+  function renderMediaLayersList(page) {
+    if (!dom.mediaLayersList) return;
+    dom.mediaLayersList.innerHTML = '';
+    const mediaItems = (page?.objects || []).filter((o) => o.type === 'media');
+    if (mediaItems.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'popover-hint';
+      empty.textContent = 'No imported images or PDFs on this page.';
+      dom.mediaLayersList.appendChild(empty);
+      return;
+    }
+    for (let i = mediaItems.length - 1; i >= 0; i--) {
+      const m = mediaItems[i];
+      const row = document.createElement('div');
+      row.className = 'media-layer-item';
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'media-layer-name';
+      nameEl.textContent = m.mediaKind === 'pdf-page' ? `${m.name} (p.${m.pageNum})` : (m.name || 'Image');
+      row.appendChild(nameEl);
+
+      const acts = document.createElement('div');
+      acts.className = 'media-layer-actions';
+
+      const mkBtn = (txt, title, cls, handler) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `mini-action-btn ${cls || ''}`.trim();
+        b.textContent = txt;
+        b.title = title;
+        b.addEventListener('click', handler);
+        return b;
+      };
+
+      if (!m.locked && m.visible !== false) {
+        acts.appendChild(mkBtn('Sel', 'Select Object', '', () => {
+          closePopovers();
+          if (prefs.tool !== 'select') selectTool('select');
+          setSelectedIds([m.id]);
+        }));
+      }
+      acts.appendChild(mkBtn(m.locked ? 'Unlock' : 'Lock', 'Toggle Lock', m.locked ? 'active' : '', () => {
+        updateObject({ ...m, locked: !m.locked });
+        if (!m.locked && selectedIds.includes(m.id)) {
+          setSelectedIds(selectedIds.filter((id) => id !== m.id));
+        }
+      }));
+      acts.appendChild(mkBtn(m.visible === false ? 'Show' : 'Hide', 'Toggle Visibility', '', () => {
+        updateObject({ ...m, visible: m.visible === false });
+      }));
+      acts.appendChild(mkBtn('Del', 'Delete Imported Media Only', 'danger', () => {
+        deleteObjectById(m.id);
+      }));
+      row.appendChild(acts);
+      dom.mediaLayersList.appendChild(row);
+    }
+  }
+
+  function syncMediaUI() {
+    const page = getActivePage();
+    renderMediaLayersList(page);
+    if (!dom.quickMediaControls) return;
+
+    const sel = selectedIds.length === 1 && page ? page.objects.find((o) => o.id === selectedIds[0]) : null;
+    const activeMedia = getActiveMediaTarget(page);
+    const hasPdfOnPage = Boolean(activeMedia && activeMedia.mediaKind === 'pdf-page');
+    const show = Boolean((sel && sel.type === 'media') || hasPdfOnPage);
+
+    dom.quickMediaControls.classList.toggle('hidden', !show);
+    if (!show || !activeMedia) return;
+
+    const isPdf = activeMedia.mediaKind === 'pdf-page';
+    if (dom.quickMediaName) {
+      dom.quickMediaName.textContent = isPdf
+        ? `PDF p.${activeMedia.pageNum}/${activeMedia.totalPages}`
+        : (activeMedia.name || 'Image').slice(0, 14);
+    }
+    if (dom.pdfNavWrap) {
+      dom.pdfNavWrap.classList.toggle('hidden', !isPdf);
+      if (isPdf) {
+        dom.pdfPageInput.value = activeMedia.pageNum || 1;
+        dom.pdfPageInput.max = activeMedia.totalPages || 1;
+        dom.pdfTotalPages.textContent = `/ ${activeMedia.totalPages || 1}`;
+        dom.pdfZoomReadout.textContent = `${Math.round((activeMedia.pdfScale || 1) * 100)}%`;
+        dom.btnPdfPrev.disabled = (activeMedia.pageNum || 1) <= 1;
+        dom.btnPdfNext.disabled = (activeMedia.pageNum || 1) >= (activeMedia.totalPages || 1);
+      }
+    }
+    if (dom.btnMediaLock) {
+      dom.btnMediaLock.textContent = activeMedia.locked ? 'Unlock' : 'Lock';
+      dom.btnMediaLock.classList.toggle('active', Boolean(activeMedia.locked));
+      dom.btnMediaLock.setAttribute('aria-pressed', String(Boolean(activeMedia.locked)));
+    }
+    if (dom.btnMediaVis) {
+      dom.btnMediaVis.textContent = activeMedia.visible === false ? 'Show' : 'Hide';
+    }
+    if (dom.btnMediaForward) {
+      dom.btnMediaForward.classList.toggle('active', activeMedia.layer === 'front');
+    }
+  }
+
+  function setImportProgress(visible, pct = 0, text = '') {
+    if (!dom.importProgressWrap) return;
+    dom.importProgressWrap.classList.toggle('hidden', !visible);
+    if (dom.importProgressBar) dom.importProgressBar.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+    if (dom.importProgressText && text) dom.importProgressText.textContent = text;
+  }
+
+  let pdfImportModePref = 'pages';
+
+  async function handleImportFiles(fileList) {
+    if (!SmartBoard.Media || !fileList || fileList.length === 0) return;
+    const files = Array.from(fileList);
+    const images = [];
+    const pdfs = [];
+    const unsupported = [];
+
+    for (const f of files) {
+      if (SmartBoard.Media.isSupportedImageFile(f)) images.push(f);
+      else if (SmartBoard.Media.isSupportedPdfFile(f)) pdfs.push(f);
+      else unsupported.push(f.name);
+    }
+
+    if (unsupported.length > 0) {
+      showToast(`Unsupported file format: ${unsupported.join(', ')}. Supported: PNG, JPG, WEBP, GIF, PDF.`, 'error');
+    }
+
+    const page = getActivePage();
+    const vp = SmartBoard.Canvas.getViewportSize();
+    const center = SmartBoard.Canvas.screenToWorld(vp.width * 0.5, vp.height * 0.5, page.camera);
+    const lockNew = Boolean(dom.chkImportLock?.checked);
+
+    if (images.length > 0) {
+      setImportProgress(true, 20, `Importing ${images.length} image(s)...`);
+      const res = await SmartBoard.Media.importImageFiles(images, {
+        center,
+        maxWidth: Math.max(320, (vp.width || 900) * 0.68),
+        maxHeight: Math.max(240, (vp.height || 600) * 0.68),
+        locked: lockNew,
+        onProgress: (p) => setImportProgress(true, Math.round((p.current / p.total) * 100), p.label)
+      });
+      setImportProgress(false);
+      if (res.errors.length > 0) {
+        showToast(res.errors[0], 'error');
+      }
+      if (res.objects.length > 0) {
+        commitObjects(res.objects);
+        if (!lockNew) {
+          selectTool('select');
+          setSelectedIds(res.objects.map((o) => o.id));
+        }
+        closePopovers();
+        showToast(`Imported ${res.objects.length} image(s)`, 'success');
+      }
+    }
+
+    for (const pdfFile of pdfs) {
+      try {
+        setImportProgress(true, 10, `Loading ${pdfFile.name}...`);
+        const curCam = page?.camera || { panX: 0, panY: 0, zoom: 1 };
+        const camZoom = Math.max(0.1, curCam.zoom || 1);
+        const isPagesMode = pdfImportModePref === 'pages';
+        // Mode A creates fresh pages with {panX:0, panY:0, zoom:1}; Mode B places inside current camera view
+        const pdfCenter = isPagesMode
+          ? { x: (vp.width || 960) * 0.5, y: (vp.height || 620) * 0.5 }
+          : SmartBoard.Canvas.screenToWorld((vp.width || 960) * 0.5, (vp.height || 620) * 0.5, curCam);
+        const pdfMaxWidth = isPagesMode
+          ? Math.max(120, (vp.width || 960) * 0.94)
+          : Math.max(120, ((vp.width || 960) / camZoom) * 0.94);
+        const pdfMaxHeight = isPagesMode
+          ? Math.max(120, (vp.height || 620) * 0.92)
+          : Math.max(120, ((vp.height || 620) / camZoom) * 0.92);
+
+        const res = await SmartBoard.Media.importPdfFile(pdfFile, {
+          importMode: pdfImportModePref,
+          pageNum: 1,
+          center: pdfCenter,
+          maxWidth: pdfMaxWidth,
+          maxHeight: pdfMaxHeight,
+          locked: lockNew,
+          onProgress: (p) => setImportProgress(true, p.total ? Math.round((p.current / p.total) * 100) : 30, p.label)
+        });
+        setImportProgress(false);
+        if (res.importMode === 'object' && res.objects?.length > 0) {
+          commitObjects(res.objects);
+          if (!page.camera) page.camera = { panX: 0, panY: 0, zoom: 1 };
+          if (Math.abs((page.camera.zoom || 1) - 1) < 0.005 && Math.abs(page.camera.panX || 0) < 1 && Math.abs(page.camera.panY || 0) < 1) {
+            page.camera.autoFitPdf = true;
+          }
+          if (!lockNew) {
+            selectTool('select');
+            setSelectedIds([res.objects[0].id]);
+          }
+          closePopovers();
+          showToast(`Imported PDF page (${res.totalPages} pages available)`, 'success');
+        } else if (res.importMode === 'pages' && res.pages?.length > 0) {
+          const curMode = getActivePage()?.mode || 'blackboard';
+          let firstPageId = null;
+          res.pages.forEach((desc) => {
+            const np = SmartBoard.Storage.createDefaultPage(board.pages.length + 1, curMode, 'plain');
+            np.name = desc.pageName;
+            np.camera = { panX: 0, panY: 0, zoom: 1, autoFitPdf: true };
+            np.objects = [desc.mediaObj];
+            board.pages.push(np);
+            if (!firstPageId) firstPageId = np.id;
+          });
+          if (firstPageId) {
+            switchToPage(firstPageId);
+          }
+          isDirty = true;
+          await saveBoardNow(false);
+          closePopovers();
+          showToast(`Imported ${res.pages.length} PDF pages`, 'success');
+        }
+      } catch (err) {
+        setImportProgress(false);
+        showToast(err?.message || 'Failed to import PDF file.', 'error');
+      }
+    }
+  }
+
+  async function navigatePdfTarget(deltaOrPageNum, isAbsolute = false) {
+    const page = getActivePage();
+    const target = getActiveMediaTarget(page);
+    if (!target || target.mediaKind !== 'pdf-page') return;
+    const total = target.totalPages || 1;
+    const nextNum = Math.max(1, Math.min(total, isAbsolute ? Math.round(Number(deltaOrPageNum) || 1) : (target.pageNum || 1) + deltaOrPageNum));
+    if (nextNum === target.pageNum) {
+      syncMediaUI();
+      return;
+    }
+
+    // Check if imported in "Board Pages" mode (another page in board.pages matches same assetId + pageNum)
+    const boardMatch = board.pages.find((p) =>
+      p.id !== page.id && (p.objects || []).some((o) => o.type === 'media' && o.assetId === target.assetId && o.pageNum === nextNum)
+    );
+    if (boardMatch) {
+      if (page.camera) {
+        boardMatch.camera = {
+          panX: page.camera.panX || 0,
+          panY: page.camera.panY || 0,
+          zoom: page.camera.zoom || 1,
+          ...(typeof page.camera.autoFitPdf === 'boolean' ? { autoFitPdf: page.camera.autoFitPdf } : {})
+        };
+      }
+      switchToPage(boardMatch.id);
+      return;
+    }
+
+    // Otherwise Single Canvas Object PDF: switch rendered page inside object cleanly
+    if (SmartBoard.Media) {
+      const updated = await SmartBoard.Media.setPdfObjectPage(target, nextNum);
+      updateObject(updated);
+    }
+  }
+
+  function shiftMediaLayer(obj, dir) {
+    const page = getActivePage();
+    if (!page || !obj) return;
+    const idx = page.objects.findIndex((o) => o.id === obj.id);
+    if (idx === -1) return;
+    pushUndoSnapshot();
+    const next = page.objects.slice();
+    if (dir === 'forward') {
+      // Find next media object above idx; if none, toggle layer from 'back' to 'front' (in front of ink)
+      const nextMediaIdx = next.findIndex((o, k) => k > idx && o.type === 'media');
+      if (nextMediaIdx !== -1) {
+        const [item] = next.splice(idx, 1);
+        next.splice(nextMediaIdx, 0, item);
+      } else {
+        next[idx] = { ...next[idx], layer: 'front' };
+      }
+    } else {
+      if (next[idx].layer === 'front') {
+        next[idx] = { ...next[idx], layer: 'back' };
+      } else {
+        let prevMediaIdx = -1;
+        for (let k = idx - 1; k >= 0; k--) {
+          if (next[k].type === 'media') { prevMediaIdx = k; break; }
+        }
+        if (prevMediaIdx !== -1) {
+          const [item] = next.splice(idx, 1);
+          next.splice(prevMediaIdx, 0, item);
+        }
+      }
+    }
+    page.objects = next;
+    SmartBoard.Canvas.markInkDirty();
+    syncMediaUI();
+    scheduleAutoSave();
   }
 
   /* ------------------------------------------------------------------------
@@ -1337,10 +1726,10 @@
   function closePopovers() {
     openPopoverId = null;
     dom.popoverBackdrop.classList.add('hidden');
-    [dom.popoverStyle, dom.popoverEraser, dom.popoverShapes, dom.popoverInstruments, dom.popoverBackgrounds, dom.popoverExport].forEach((el) => {
+    [dom.popoverStyle, dom.popoverEraser, dom.popoverShapes, dom.popoverInstruments, dom.popoverBackgrounds, dom.popoverImport, dom.popoverExport].forEach((el) => {
       if (el) el.classList.add('hidden');
     });
-    [dom.btnStylePopover, dom.btnToolEraser, dom.btnToolShapes, dom.btnToolInstruments, dom.btnBackground, dom.btnExport].forEach((btn) => {
+    [dom.btnStylePopover, dom.btnToolEraser, dom.btnToolShapes, dom.btnToolInstruments, dom.btnBackground, dom.btnImport, dom.btnExport].forEach((btn) => {
       if (btn) btn.setAttribute('aria-expanded', 'false');
     });
   }
@@ -1366,10 +1755,11 @@
     let left = anchorRect.left;
     let top = anchorRect.bottom + 8;
 
-    // On mobile bottom dock or side dock near bottom
+    // On mobile bottom dock or portrait bottom dock or side dock near bottom
+    const isPortraitLayout = document.body.classList.contains('layout-portrait');
     if (anchorRect.top > vh * 0.6) {
       top = anchorRect.top - popRect.height - 8;
-    } else if (anchorEl.closest('.tool-dock') && vw > 768) {
+    } else if (anchorEl.closest('.tool-dock') && !isPortraitLayout) {
       left = anchorRect.right + 10;
       top = anchorRect.top;
     }
@@ -1384,7 +1774,7 @@
 
   function closeAllModals() {
     dom.modalBackdrop.classList.add('hidden');
-    [dom.modalPages, dom.modalBoards, dom.modalConfirmClear, dom.modalInstall, dom.modalShortcuts, dom.modalPrompt].forEach((m) => {
+    [dom.modalPages, dom.modalBoards, dom.modalConfirmClear, dom.modalInstall, dom.modalShortcuts, dom.modalPrompt, document.getElementById('modal-confirm-reset-layout')].forEach((m) => {
       if (m) m.classList.add('hidden');
     });
     promptResolveCallback = null;
@@ -1425,11 +1815,27 @@
 
   function switchToPage(pageId) {
     SmartBoard.TextTools.commitEditor();
+    const prev = getActivePage();
     const target = board.pages.find((p) => p.id === pageId);
     if (!target) return;
+    if (prev && prev.id !== target.id && prev.camera) {
+      const prevPdf = (prev.objects || []).find((o) => o.type === 'media' && o.mediaKind === 'pdf-page');
+      const nextPdf = (target.objects || []).find((o) => o.type === 'media' && o.mediaKind === 'pdf-page');
+      if (prevPdf && nextPdf && prevPdf.assetId === nextPdf.assetId) {
+        target.camera = {
+          panX: prev.camera.panX || 0,
+          panY: prev.camera.panY || 0,
+          zoom: prev.camera.zoom || 1,
+          ...(typeof prev.camera.autoFitPdf === 'boolean' ? { autoFitPdf: prev.camera.autoFitPdf } : {})
+        };
+      }
+    }
     board.activePageId = target.id;
     selectedIds = [];
     selectedObjectId = null;
+    if (SmartBoard.Canvas.syncPdfViewportOnSwitch) {
+      SmartBoard.Canvas.syncPdfViewportOnSwitch(target);
+    }
     SmartBoard.Canvas.markInkDirty();
     syncModeAndBackgroundUI();
     syncPageNavUI();
@@ -1830,27 +2236,68 @@
     syncStyleUI();
   }
 
-  async function toggleFullscreen() {
-    const doc = document;
-    const isNativeFs = Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
-    const isZenFs = dom.appShell.classList.contains('zen-fullscreen');
+  let wasNativeFullscreen = false;
 
+  async function enterFullscreenMode() {
+    const doc = document;
+    if (SmartBoard.UICustomizer?.isEditMode()) {
+      SmartBoard.UICustomizer.cancelAndExit();
+    }
+    if (openPopoverId) closePopovers();
+    dom.appShell.classList.add('zen-fullscreen');
+    syncFullscreenUI();
     try {
-      if (!isNativeFs && !isZenFs) {
-        if (doc.documentElement.requestFullscreen) {
-          await doc.documentElement.requestFullscreen();
-        } else {
-          dom.appShell.classList.add('zen-fullscreen');
-        }
-      } else {
-        if (isNativeFs && doc.exitFullscreen) {
-          await doc.exitFullscreen();
-        }
-        dom.appShell.classList.remove('zen-fullscreen');
+      if (doc.documentElement.requestFullscreen && !doc.fullscreenElement) {
+        await doc.documentElement.requestFullscreen();
+        wasNativeFullscreen = true;
       }
     } catch (_err) {
-      // Graceful fallback if browser blocks Fullscreen API (e.g. restricted iframe)
-      dom.appShell.classList.toggle('zen-fullscreen');
+      // Distraction-free Zen fullscreen works even if browser blocks native Fullscreen API
+    }
+    syncFullscreenUI();
+  }
+
+  async function exitFullscreenMode() {
+    const doc = document;
+    dom.appShell.classList.remove('zen-fullscreen');
+    wasNativeFullscreen = false;
+    try {
+      if ((doc.fullscreenElement || doc.webkitFullscreenElement) && doc.exitFullscreen) {
+        await doc.exitFullscreen();
+      }
+    } catch (_err) {
+      // Ignore native exit errors cleanly
+    }
+    if (SmartBoard.UICustomizer?.reapplySavedLayout) {
+      SmartBoard.UICustomizer.reapplySavedLayout();
+    }
+    syncFullscreenUI();
+  }
+
+  async function toggleFullscreen() {
+    const isActive = Boolean(
+      document.fullscreenElement ||
+      document.webkitFullscreenElement ||
+      dom.appShell.classList.contains('zen-fullscreen')
+    );
+    if (!isActive) {
+      await enterFullscreenMode();
+    } else {
+      await exitFullscreenMode();
+    }
+  }
+
+  function handleNativeFullscreenChange() {
+    const nowNative = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    if (wasNativeFullscreen && !nowNative) {
+      dom.appShell.classList.remove('zen-fullscreen');
+      wasNativeFullscreen = false;
+      if (SmartBoard.UICustomizer?.reapplySavedLayout) {
+        SmartBoard.UICustomizer.reapplySavedLayout();
+      }
+    } else if (nowNative) {
+      wasNativeFullscreen = true;
+      dom.appShell.classList.add('zen-fullscreen');
     }
     syncFullscreenUI();
   }
@@ -1865,12 +2312,21 @@
     dom.btnFullscreen.querySelector('.icon-enter-fs').classList.toggle('hidden', active);
     dom.btnFullscreen.querySelector('.icon-exit-fs').classList.toggle('hidden', !active);
     dom.btnExitFsFloat.classList.toggle('hidden', !active);
+    requestAnimationFrame(() => SmartBoard.Canvas.resize());
     setTimeout(() => SmartBoard.Canvas.resize(), 60);
   }
 
   function handleEscape() {
     if (!dom.modalBackdrop.classList.contains('hidden')) {
       closeAllModals();
+      return;
+    }
+    if (dom.appShell.classList.contains('zen-fullscreen') || document.fullscreenElement || document.webkitFullscreenElement) {
+      exitFullscreenMode();
+      return;
+    }
+    if (SmartBoard.UICustomizer?.isEditMode()) {
+      SmartBoard.UICustomizer.cancelAndExit();
       return;
     }
     if (openPopoverId) {
@@ -2523,11 +2979,171 @@
       });
     });
 
+    // Import popover, file inputs & drag-and-drop handlers
+    if (dom.btnImport && dom.popoverImport) {
+      dom.btnImport.addEventListener('click', () => {
+        renderMediaLayersList(getActivePage());
+        togglePopover(dom.popoverImport, dom.btnImport);
+      });
+      dom.popoverImport.querySelectorAll('.pdf-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          pdfImportModePref = btn.dataset.pdfMode === 'object' ? 'object' : 'pages';
+          dom.popoverImport.querySelectorAll('.pdf-mode-btn').forEach((b) => {
+            const act = b.dataset.pdfMode === pdfImportModePref;
+            b.classList.toggle('active', act);
+            b.setAttribute('aria-pressed', String(act));
+          });
+        });
+      });
+      if (dom.btnImportImage && dom.fileInputImage) {
+        dom.btnImportImage.addEventListener('click', () => dom.fileInputImage.click());
+        dom.fileInputImage.addEventListener('change', async (e) => {
+          if (e.target.files?.length) await handleImportFiles(e.target.files);
+          e.target.value = '';
+        });
+      }
+      if (dom.btnImportPdf && dom.fileInputPdf) {
+        dom.btnImportPdf.addEventListener('click', () => dom.fileInputPdf.click());
+        dom.fileInputPdf.addEventListener('change', async (e) => {
+          if (e.target.files?.length) await handleImportFiles(e.target.files);
+          e.target.value = '';
+        });
+      }
+    }
+
+    // Drag & Drop files onto board stage
+    if (dom.stage) {
+      let dragDepth = 0;
+      dom.stage.addEventListener('dragenter', (e) => {
+        if (e.dataTransfer?.types?.includes('Files')) {
+          e.preventDefault();
+          dragDepth++;
+          if (dom.dropZoneOverlay) dom.dropZoneOverlay.classList.remove('hidden');
+        }
+      });
+      dom.stage.addEventListener('dragover', (e) => {
+        if (e.dataTransfer?.types?.includes('Files')) e.preventDefault();
+      });
+      dom.stage.addEventListener('dragleave', () => {
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0 && dom.dropZoneOverlay) dom.dropZoneOverlay.classList.add('hidden');
+      });
+      dom.stage.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        dragDepth = 0;
+        if (dom.dropZoneOverlay) dom.dropZoneOverlay.classList.add('hidden');
+        if (e.dataTransfer?.files?.length) {
+          await handleImportFiles(e.dataTransfer.files);
+        }
+      });
+    }
+
+    // Quick Media / PDF Controls
+    if (dom.btnPdfPrev) dom.btnPdfPrev.addEventListener('click', () => navigatePdfTarget(-1, false));
+    if (dom.btnPdfNext) dom.btnPdfNext.addEventListener('click', () => navigatePdfTarget(1, false));
+    if (dom.pdfPageInput) {
+      dom.pdfPageInput.addEventListener('change', (e) => navigatePdfTarget(e.target.value, true));
+    }
+    if (dom.btnPdfZoomIn) {
+      dom.btnPdfZoomIn.addEventListener('click', () => {
+        const m = getActiveMediaTarget();
+        if (m && SmartBoard.Media) updateObject(SmartBoard.Media.setPdfZoom(m, (m.pdfScale || 1) + 0.2));
+      });
+    }
+    if (dom.btnPdfZoomOut) {
+      dom.btnPdfZoomOut.addEventListener('click', () => {
+        const m = getActiveMediaTarget();
+        if (m && SmartBoard.Media) updateObject(SmartBoard.Media.setPdfZoom(m, (m.pdfScale || 1) - 0.2));
+      });
+    }
+    if (dom.btnMediaFitPage) {
+      dom.btnMediaFitPage.addEventListener('click', () => {
+        const m = getActiveMediaTarget();
+        const vp = SmartBoard.Canvas.getViewportSize();
+        if (m && SmartBoard.Media) updateObject(SmartBoard.Media.fitObjectToPage(m, vp.width, vp.height, getActivePage().camera));
+      });
+    }
+    if (dom.btnMediaFitWidth) {
+      dom.btnMediaFitWidth.addEventListener('click', () => {
+        const m = getActiveMediaTarget();
+        const vp = SmartBoard.Canvas.getViewportSize();
+        if (m && SmartBoard.Media) updateObject(SmartBoard.Media.fitObjectToWidth(m, vp.width, getActivePage().camera, vp.height));
+      });
+    }
+    if (dom.btnMediaOrigSize) {
+      dom.btnMediaOrigSize.addEventListener('click', () => {
+        const m = getActiveMediaTarget();
+        if (m && SmartBoard.Media) updateObject(SmartBoard.Media.resetObjectToOriginalSize(m));
+      });
+    }
+    if (dom.btnMediaCenter) {
+      dom.btnMediaCenter.addEventListener('click', () => {
+        const m = getActiveMediaTarget();
+        const vp = SmartBoard.Canvas.getViewportSize();
+        if (m && SmartBoard.Media) updateObject(SmartBoard.Media.centerObjectInView(m, vp.width, vp.height, getActivePage().camera));
+      });
+    }
+    if (dom.btnMediaRotate) {
+      dom.btnMediaRotate.addEventListener('click', () => {
+        const m = getActiveMediaTarget();
+        if (m && SmartBoard.Media) {
+          const next = { ...m, rotation: (m.rotation || 0) + Math.PI / 12 };
+          next.bbox = SmartBoard.Media.computeBBox(next);
+          updateObject(next);
+        }
+      });
+    }
+    if (dom.btnMediaForward) {
+      dom.btnMediaForward.addEventListener('click', () => shiftMediaLayer(getActiveMediaTarget(), 'forward'));
+    }
+    if (dom.btnMediaBackward) {
+      dom.btnMediaBackward.addEventListener('click', () => shiftMediaLayer(getActiveMediaTarget(), 'backward'));
+    }
+    if (dom.btnMediaLock) {
+      dom.btnMediaLock.addEventListener('click', () => {
+        const m = getActiveMediaTarget();
+        if (m) {
+          updateObject({ ...m, locked: !m.locked });
+          if (!m.locked && selectedIds.includes(m.id)) {
+            setSelectedIds(selectedIds.filter((id) => id !== m.id));
+          }
+        }
+      });
+    }
+    if (dom.btnMediaVis) {
+      dom.btnMediaVis.addEventListener('click', () => {
+        const m = getActiveMediaTarget();
+        if (m) updateObject({ ...m, visible: m.visible === false });
+      });
+    }
+    if (dom.btnMediaDelete) {
+      dom.btnMediaDelete.addEventListener('click', () => {
+        const m = getActiveMediaTarget();
+        if (m) deleteObjectById(m.id);
+      });
+    }
+
     // Export popover
     dom.btnExport.addEventListener('click', () => {
       syncPageNavUI();
+      if (dom.btnExportOriginalPdf) {
+        const page = getActivePage();
+        const pdfObj = (page?.objects || []).find((o) => o.type === 'media' && o.mediaKind === 'pdf-page')
+          || board.pages.flatMap((p) => p.objects || []).find((o) => o.type === 'media' && o.mediaKind === 'pdf-page');
+        dom.btnExportOriginalPdf.classList.toggle('hidden', !pdfObj);
+        dom.btnExportOriginalPdf.dataset.assetId = pdfObj?.assetId || '';
+      }
       togglePopover(dom.popoverExport, dom.btnExport);
     });
+    if (dom.btnExportOriginalPdf) {
+      dom.btnExportOriginalPdf.addEventListener('click', async () => {
+        const assetId = dom.btnExportOriginalPdf.dataset.assetId;
+        closePopovers();
+        if (!assetId || !SmartBoard.Media) return;
+        const name = await SmartBoard.Media.downloadOriginalPdfAsset(assetId);
+        showToast(`Downloaded ${name}`, 'success');
+      });
+    }
     dom.btnExportCurrentPng.addEventListener('click', async () => {
       closePopovers();
       SmartBoard.TextTools.commitEditor();
@@ -2646,8 +3262,13 @@
       updatePwaModalStatus();
     });
     dom.btnFullscreen.addEventListener('click', toggleFullscreen);
-    dom.btnExitFsFloat.addEventListener('click', toggleFullscreen);
-    document.addEventListener('fullscreenchange', syncFullscreenUI);
+    dom.btnExitFsFloat.addEventListener('click', exitFullscreenMode);
+    document.addEventListener('fullscreenchange', handleNativeFullscreenChange);
+    if (dom.btnEditLayout) {
+      dom.btnEditLayout.addEventListener('click', () => {
+        if (SmartBoard.UICustomizer) SmartBoard.UICustomizer.enterEditMode();
+      });
+    }
 
     // Zoom controls
     dom.btnZoomIn.addEventListener('click', () => SmartBoard.Canvas.zoomBy(1.2));
@@ -2670,6 +3291,31 @@
     }
     if (dom.uiZoomReadout) {
       dom.uiZoomReadout.addEventListener('click', () => applyUiScale(UI_ZOOM_DEFAULT));
+    }
+
+    // Orientation Toggle & Auto Mode
+    if (dom.btnOrientation) {
+      dom.btnOrientation.addEventListener('click', () => {
+        const currentResolved = resolveOrientation(prefs?.orientationMode || 'auto');
+        setOrientationMode(currentResolved === 'portrait' ? 'landscape' : 'portrait');
+      });
+    }
+    if (dom.btnOrientationAuto) {
+      dom.btnOrientationAuto.addEventListener('click', () => {
+        setOrientationMode('auto');
+      });
+    }
+    global.addEventListener('resize', () => {
+      if ((prefs?.orientationMode || 'auto') === 'auto') {
+        applyOrientationLayout({ save: false });
+      }
+    });
+    if (global.screen && global.screen.orientation && typeof global.screen.orientation.addEventListener === 'function') {
+      global.screen.orientation.addEventListener('change', () => {
+        if ((prefs?.orientationMode || 'auto') === 'auto') {
+          applyOrientationLayout({ save: false });
+        }
+      });
     }
 
     // Backdrops & Modal Closes
@@ -2811,6 +3457,15 @@
       board.activePageId = board.pages[0].id;
     }
     SmartBoard.Storage.setActiveBoardId(board.id);
+
+    // Init Media Import Engine (Image + PDF.js progressive rendering)
+    if (SmartBoard.Media) {
+      SmartBoard.Media.init({
+        onBitmapReady: () => {
+          SmartBoard.Canvas.requestRender();
+        }
+      });
+    }
 
     // Init Canvas Engine
     SmartBoard.Canvas.init(dom.canvas, dom.stage, {
@@ -2984,7 +3639,23 @@
     });
 
     bindEvents();
+    if (SmartBoard.UICustomizer) {
+      SmartBoard.UICustomizer.init({
+        getUiScale: () => clampUiScale(prefs?.uiScale ?? UI_ZOOM_DEFAULT),
+        onLayoutCommitted: () => {
+          requestAnimationFrame(() => SmartBoard.Canvas.resize());
+        },
+        openResetModal: () => {
+          const el = document.getElementById('modal-confirm-reset-layout');
+          if (el) openModal(el);
+        },
+        closeResetModal: closeAllModals,
+        closePopovers,
+        showToast
+      });
+    }
     applyUiScale(prefs.uiScale ?? UI_ZOOM_DEFAULT, { save: false });
+    applyOrientationLayout({ save: false });
     initPwa();
     syncModeAndBackgroundUI();
     syncPageNavUI();
@@ -3001,6 +3672,11 @@
       activePage: getActivePage(),
       prefs,
       uiScale: clampUiScale(prefs?.uiScale ?? UI_ZOOM_DEFAULT),
+      isFullscreen: Boolean(document.fullscreenElement || document.webkitFullscreenElement || dom.appShell.classList.contains('zen-fullscreen')),
+      uiEditMode: Boolean(SmartBoard.UICustomizer?.isEditMode()),
+      uiLayout: SmartBoard.UICustomizer ? SmartBoard.UICustomizer.getSavedLayout() : null,
+      orientationMode: prefs?.orientationMode || 'auto',
+      resolvedOrientation: resolveOrientation(prefs?.orientationMode || 'auto'),
       selectedObjectId,
       selectedIds: selectedIds.slice(),
       selectionMode: prefs.selectionMode === 'lasso' ? 'lasso' : 'rectangle',

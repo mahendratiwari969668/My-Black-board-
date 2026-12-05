@@ -184,6 +184,9 @@
   }
 
   async function exportPagePng(board, page) {
+    if (SmartBoard.Media) {
+      await SmartBoard.Media.ensurePageMediaReady(page);
+    }
     const { canvas } = renderPageToOffscreenCanvas(page, 2);
     const blob = await canvasToBlob(canvas, 'image/png', 1.0);
     const filename = `${sanitizeFilename(board.name)}-${sanitizeFilename(page.name)}.png`;
@@ -194,6 +197,9 @@
   async function exportPagesPdf(board, pages, filenameSuffix = '') {
     const descriptors = [];
     for (const page of pages) {
+      if (SmartBoard.Media) {
+        await SmartBoard.Media.ensurePageMediaReady(page);
+      }
       const { canvas, cssW, cssH } = renderPageToOffscreenCanvas(page, 1.5);
       const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
       const base64 = dataUrl.split(',')[1];

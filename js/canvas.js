@@ -26,6 +26,8 @@
   let dpr = 1;
   let viewWidth = 800;
   let viewHeight = 600;
+  let prevViewWidth = 0;
+  let prevViewHeight = 0;
   let inkDirty = true;
   let inkCacheCam = { panX: 0, panY: 0, zoom: 1 };
   let inkRebuildTimer = null;
@@ -330,6 +332,21 @@
     destCtx.restore();
   }
 
+  function renderMediaLayer(targetCtx, page, layerName, cullBounds = null) {
+    if (!SmartBoard.Media) return;
+    const objects = page.objects || [];
+    for (let i = 0; i < objects.length; i++) {
+      const obj = objects[i];
+      if (obj.type !== 'media' || obj.visible === false) continue;
+      const objLayer = obj.layer === 'front' ? 'front' : 'back';
+      if (objLayer !== layerName) continue;
+      if (cullBounds && !isBBoxVisible(obj.bbox, cullBounds.left, cullBounds.top, cullBounds.right, cullBounds.bottom)) {
+        continue;
+      }
+      SmartBoard.Media.renderMediaObject(targetCtx, obj);
+    }
+  }
+
   function renderTextObjects(targetCtx, page, editingObjectId, cullBounds = null) {
     const objects = page.objects || [];
     for (let i = 0; i < objects.length; i++) {
@@ -375,6 +392,8 @@
       SmartBoard.Geometry.renderSelectionHandles(targetCtx, obj, camera.zoom);
     } else if (obj.type === 'geometry3d' && SmartBoard.Geometry3D) {
       SmartBoard.Geometry3D.renderSelectionHandles(targetCtx, obj, camera.zoom);
+    } else if (obj.type === 'media' && SmartBoard.Media) {
+      SmartBoard.Media.renderSelectionHandles(targetCtx, obj, camera.zoom);
     } else if (obj.type === 'graph' && SmartBoard.Graphing) {
       SmartBoard.Graphing.renderSelectionHandles(targetCtx, obj, camera.zoom);
     }
@@ -395,9 +414,23 @@
       inkDirty = false;
     }
 
-    // 1. Background (never erased)
+    const z = camera.zoom || 1;
+    const tPad = 60 / z;
+    const viewBounds = {
+      left: -camera.panX / z - tPad,
+      top: -camera.panY / z - tPad,
+      right: (viewWidth - camera.panX) / z + tPad,
+      bottom: (viewHeight - camera.panY) / z + tPad
+    };
+
+    // 1. Background (never erased) + Default Back Media Layer (under ink/eraser)
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawBackground(ctx, viewWidth, viewHeight, page, camera);
+    ctx.save();
+    ctx.translate(camera.panX, camera.panY);
+    ctx.scale(camera.zoom, camera.zoom);
+    renderMediaLayer(ctx, page, 'back', viewBounds);
+    ctx.restore();
 
     // 2. Cached committed ink + shapes (blitted smoothly with relative transform during active pan/zoom)
     const relScale = camera.zoom / (inkCacheCam.zoom || 1);
@@ -423,8 +456,13 @@
         inkCtx.scale(camera.zoom, camera.zoom);
         SmartBoard.DrawingTools.renderLastEraserSegment(inkCtx, activeStroke);
         inkCtx.restore();
-        // Re-draw background + updated inkCanvas cleanly
+        // Re-draw background + back media + updated inkCanvas cleanly
         drawBackground(ctx, viewWidth, viewHeight, page, camera);
+        ctx.save();
+        ctx.translate(camera.panX, camera.panY);
+        ctx.scale(camera.zoom, camera.zoom);
+        renderMediaLayer(ctx, page, 'back', viewBounds);
+        ctx.restore();
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.drawImage(inkCanvas, 0, 0);
@@ -486,13 +524,8 @@
     ctx.translate(camera.panX, camera.panY);
     ctx.scale(camera.zoom, camera.zoom);
     const editingId = SmartBoard.TextTools.getEditingObjectId();
-    const tPad = 60 / (camera.zoom || 1);
-    renderTextObjects(ctx, page, editingId, {
-      left: -camera.panX / (camera.zoom || 1) - tPad,
-      top: -camera.panY / (camera.zoom || 1) - tPad,
-      right: (viewWidth - camera.panX) / (camera.zoom || 1) + tPad,
-      bottom: (viewHeight - camera.panY) / (camera.zoom || 1) + tPad
-    });
+    renderTextObjects(ctx, page, editingId, viewBounds);
+    renderMediaLayer(ctx, page, 'front', viewBounds);
 
     const selectedIds = callbacks.getSelectedIds ? callbacks.getSelectedIds() : (callbacks.getSelectedObjectId() ? [callbacks.getSelectedObjectId()] : []);
     if (selectedIds.length === 1) {
@@ -598,7 +631,14 @@
     targetCtx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     drawBackground(targetCtx, width, height, page, cam);
 
-    // Offscreen ink layer so eraser destination-out NEVER touches the background
+    // Default Back Media Layer (under annotations)
+    targetCtx.save();
+    targetCtx.translate(cam.panX, cam.panY);
+    targetCtx.scale(cam.zoom, cam.zoom);
+    renderMediaLayer(targetCtx, page, 'back', null);
+    targetCtx.restore();
+
+    // Offscreen ink layer so eraser destination-out NEVER touches the background or media
     const offInk = document.createElement('canvas');
     offInk.width = Math.max(1, Math.round(width * pixelRatio));
     offInk.height = Math.max(1, Math.round(height * pixelRatio));
@@ -618,6 +658,7 @@
     targetCtx.translate(cam.panX, cam.panY);
     targetCtx.scale(cam.zoom, cam.zoom);
     renderTextObjects(targetCtx, page, null);
+    renderMediaLayer(targetCtx, page, 'front', null);
     targetCtx.restore();
   }
 
@@ -644,6 +685,54 @@
     return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY };
   }
 
+  function getPdfContentBounds(page) {
+    const objects = page?.objects || [];
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    let found = false;
+    for (const obj of objects) {
+      if (obj.type !== 'media' || obj.mediaKind !== 'pdf-page' || obj.visible === false || !obj.bbox) continue;
+      found = true;
+      if (obj.bbox.minX < minX) minX = obj.bbox.minX;
+      if (obj.bbox.minY < minY) minY = obj.bbox.minY;
+      if (obj.bbox.maxX > maxX) maxX = obj.bbox.maxX;
+      if (obj.bbox.maxY > maxY) maxY = obj.bbox.maxY;
+    }
+    return found ? { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY } : null;
+  }
+
+  function fitPdfCameraToViewport(page) {
+    if (!page || viewWidth < 40 || viewHeight < 40) return false;
+    const pdfBounds = getPdfContentBounds(page);
+    if (!pdfBounds) return false;
+    const availW = Math.max(80, viewWidth * 0.94);
+    const availH = Math.max(80, viewHeight * 0.92);
+    const bw = Math.max(40, pdfBounds.width);
+    const bh = Math.max(40, pdfBounds.height);
+    const zoom = clampZoom(Math.min(availW / bw, availH / bh, 4.0));
+    const cx = pdfBounds.minX + pdfBounds.width * 0.5;
+    const cy = pdfBounds.minY + pdfBounds.height * 0.5;
+    page.camera = {
+      zoom,
+      panX: viewWidth * 0.5 - cx * zoom,
+      panY: viewHeight * 0.5 - cy * zoom,
+      autoFitPdf: true
+    };
+    return true;
+  }
+
+  function syncPdfViewportOnSwitch(page) {
+    if (!page) return;
+    const cam = page.camera || { panX: 0, panY: 0, zoom: 1 };
+    const isDefaultCam = Math.abs((cam.zoom || 1) - 1) < 0.005 && Math.abs(cam.panX || 0) < 1 && Math.abs(cam.panY || 0) < 1;
+    if (cam.autoFitPdf === true || (cam.autoFitPdf !== false && isDefaultCam)) {
+      if (fitPdfCameraToViewport(page)) {
+        inkDirty = true;
+        requestRender();
+        callbacks.onCameraChange(page.camera);
+      }
+    }
+  }
+
   function zoomBy(factor, anchorX, anchorY) {
     const page = callbacks.getPage();
     if (!page) return;
@@ -660,6 +749,7 @@
     cam.zoom = newZoom;
     cam.panX = ax - wx * newZoom;
     cam.panY = ay - wy * newZoom;
+    cam.autoFitPdf = false;
 
     inkDirty = true;
     requestRender();
@@ -669,7 +759,7 @@
   function resetZoom() {
     const page = callbacks.getPage();
     if (!page) return;
-    page.camera = { panX: 0, panY: 0, zoom: 1 };
+    page.camera = { panX: 0, panY: 0, zoom: 1, autoFitPdf: false };
     inkDirty = true;
     requestRender();
     callbacks.onCameraChange(page.camera);
@@ -678,13 +768,21 @@
   function fitToScreen() {
     const page = callbacks.getPage();
     if (!page) return;
+    const pdfBounds = getPdfContentBounds(page);
+    if (pdfBounds && page.objects.every((o) => o.type === 'media' || !o.bbox)) {
+      fitPdfCameraToViewport(page);
+      inkDirty = true;
+      requestRender();
+      callbacks.onCameraChange(page.camera);
+      return;
+    }
     const bounds = getContentBounds(page);
     if (!bounds) {
       resetZoom();
       return;
     }
 
-    const padding = 48;
+    const padding = pdfBounds ? 16 : 48;
     const availW = Math.max(120, viewWidth - padding * 2);
     const availH = Math.max(120, viewHeight - padding * 2);
     const bw = Math.max(40, bounds.width);
@@ -696,7 +794,8 @@
     page.camera = {
       zoom,
       panX: viewWidth / 2 - cx * zoom,
-      panY: viewHeight / 2 - cy * zoom
+      panY: viewHeight / 2 - cy * zoom,
+      autoFitPdf: Boolean(pdfBounds)
     };
     inkDirty = true;
     requestRender();
@@ -712,6 +811,7 @@
     if (obj.type === 'shape') return SmartBoard.Shapes.hitTest(obj, wx, wy, tol);
     if (obj.type === 'geometry' && SmartBoard.Geometry) return SmartBoard.Geometry.hitTest(obj, wx, wy, tol);
     if (obj.type === 'geometry3d' && SmartBoard.Geometry3D) return SmartBoard.Geometry3D.hitTest(obj, wx, wy, tol);
+    if (obj.type === 'media' && SmartBoard.Media) return SmartBoard.Media.hitTest(obj, wx, wy, tol);
     if (obj.type === 'graph' && SmartBoard.Graphing) return SmartBoard.Graphing.hitTest(obj, wx, wy, tol, page);
     if (obj.type === 'stroke') return SmartBoard.DrawingTools.hitTest(obj, wx, wy, tol);
     return false;
@@ -721,13 +821,18 @@
     const objects = page.objects || [];
     const tol = 8 / (page.camera?.zoom || 1);
 
-    // Prioritize foreground objects before background coordinate planes
-    for (let pass = 0; pass < 2; pass++) {
+    // Pass 0: Annotations & front media, Pass 1: Back media (behind annotations), Pass 2: Coordinate plane
+    for (let pass = 0; pass < 3; pass++) {
       for (let i = objects.length - 1; i >= 0; i--) {
         const obj = objects[i];
         if (obj.type === 'stroke' && obj.tool === 'eraser') continue;
         const isPlane = obj.type === 'graph' && obj.kind === 'plane';
-        if ((pass === 0 && isPlane) || (pass === 1 && !isPlane)) continue;
+        const isBackMedia = obj.type === 'media' && obj.layer !== 'front';
+        const match =
+          (pass === 0 && !isPlane && !isBackMedia) ||
+          (pass === 1 && isBackMedia) ||
+          (pass === 2 && isPlane);
+        if (!match) continue;
         if (hitTestSingle(page, obj, wx, wy, tol)) return obj;
       }
     }
@@ -768,6 +873,9 @@
     if (obj.type === 'geometry3d' && SmartBoard.Geometry3D) {
       return SmartBoard.Geometry3D.translateSolid(obj, dx, dy);
     }
+    if (obj.type === 'media' && SmartBoard.Media) {
+      return SmartBoard.Media.translateMedia(obj, dx, dy);
+    }
     if (obj.type === 'graph' && SmartBoard.Graphing) {
       return SmartBoard.Graphing.translateGraphObject(obj, dx, dy, page);
     }
@@ -789,9 +897,33 @@
     const h = Math.max(1, Math.floor(rect.height));
     const nextDpr = Math.min(global.devicePixelRatio || 1, 2.5);
 
+    const oldW = prevViewWidth || viewWidth;
+    const oldH = prevViewHeight || viewHeight;
+    const sizeChanged = prevViewWidth > 0 && prevViewHeight > 0 && (prevViewWidth !== w || prevViewHeight !== h);
+
     viewWidth = w;
     viewHeight = h;
+    prevViewWidth = w;
+    prevViewHeight = h;
     dpr = nextDpr;
+
+    if (sizeChanged && callbacks.getPage) {
+      const page = callbacks.getPage();
+      if (page && getPdfContentBounds(page)) {
+        const cam = page.camera || { panX: 0, panY: 0, zoom: 1 };
+        const isDefaultCam = Math.abs((cam.zoom || 1) - 1) < 0.005 && Math.abs(cam.panX || 0) < 1 && Math.abs(cam.panY || 0) < 1;
+        if (cam.autoFitPdf === true || (cam.autoFitPdf !== false && isDefaultCam)) {
+          fitPdfCameraToViewport(page);
+          inkDirty = true;
+          if (callbacks.onCameraChange) callbacks.onCameraChange(page.camera);
+        } else {
+          cam.panX += (w - oldW) * 0.5;
+          cam.panY += (h - oldH) * 0.5;
+          inkDirty = true;
+          if (callbacks.onCameraChange) callbacks.onCameraChange(cam);
+        }
+      }
+    }
 
     const pxW = Math.round(w * dpr);
     const pxH = Math.round(h * dpr);
@@ -984,9 +1116,11 @@
           ? SmartBoard.Geometry
           : currentSel.type === 'geometry3d'
             ? SmartBoard.Geometry3D
-            : currentSel.type === 'graph'
-              ? SmartBoard.Graphing
-              : null;
+            : currentSel.type === 'media'
+              ? SmartBoard.Media
+              : currentSel.type === 'graph'
+                ? SmartBoard.Graphing
+                : null;
         if (engine) {
           const handleHit = engine.hitTestHandle(currentSel, world.x, world.y, page.camera.zoom);
           if (handleHit) {
@@ -1190,6 +1324,7 @@
       page.camera.zoom = newZoom;
       page.camera.panX = cx - wx * newZoom;
       page.camera.panY = cy - wy * newZoom;
+      page.camera.autoFitPdf = false;
       requestRender();
       callbacks.onCameraChange(page.camera);
       return;
@@ -1199,6 +1334,7 @@
       const page = callbacks.getPage();
       page.camera.panX = panStart.panX + (sx - panStart.sx);
       page.camera.panY = panStart.panY + (sy - panStart.sy);
+      page.camera.autoFitPdf = false;
       requestRender();
       return;
     }
@@ -1267,7 +1403,9 @@
         ? SmartBoard.Graphing
         : editGeomState.engineType === 'geometry3d'
           ? SmartBoard.Geometry3D
-          : SmartBoard.Geometry;
+          : editGeomState.engineType === 'media'
+            ? SmartBoard.Media
+            : SmartBoard.Geometry;
       if (idx !== -1 && engine) {
         editGeomState.moved = true;
         page.objects[idx] = engine.applyHandleDrag(
@@ -1580,6 +1718,7 @@
       cam.zoom = newZoom;
       cam.panX = sx - wx * newZoom;
       cam.panY = sy - wy * newZoom;
+      cam.autoFitPdf = false;
 
       requestRender();
       scheduleInkRebuild();
@@ -1587,6 +1726,7 @@
     } else {
       const page = callbacks.getPage();
       page.camera.panX -= e.deltaX || e.deltaY;
+      page.camera.autoFitPdf = false;
       requestRender();
       scheduleInkRebuild();
       callbacks.scheduleAutoSave();
@@ -1670,6 +1810,7 @@
     zoomBy,
     resetZoom,
     fitToScreen,
+    syncPdfViewportOnSwitch,
     resolveInkColor,
     setSpacePanHeld,
     cancelActiveGesture,

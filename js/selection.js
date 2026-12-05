@@ -300,6 +300,22 @@
       return { polylines, points, circles, filledRects };
     }
 
+    if (obj.type === 'media') {
+      if (obj.visible === false) return { polylines, points, circles, filledRects };
+      const hw = (obj.width || 100) * 0.5;
+      const hh = (obj.height || 100) * 0.5;
+      const c = Math.cos(obj.rotation || 0);
+      const s = Math.sin(obj.rotation || 0);
+      const rot = (lx, ly) => ({ x: obj.cx + lx * c - ly * s, y: obj.cy + lx * s + ly * c });
+      polylines.push({
+        pts: [rot(-hw, -hh), rot(hw, -hh), rot(hw, hh), rot(-hw, hh)],
+        closed: true,
+        filled: true,
+        halfWidth: 2
+      });
+      return { polylines, points, circles, filledRects };
+    }
+
     if (obj.type === 'graph' && SmartBoard.Graphing) {
       if (obj.visible === false) return { polylines, points, circles, filledRects };
       const pCtx = SmartBoard.Graphing.getPlaneContext(obj, page);
@@ -546,9 +562,11 @@
             ? 'geom'
             : copy.type === 'geometry3d'
               ? 'solid3d'
-              : copy.type === 'graph'
-                ? 'graph'
-                : 'text';
+              : copy.type === 'media'
+                ? 'media'
+                : copy.type === 'graph'
+                  ? 'graph'
+                  : 'text';
       copy.id = SmartBoard.Storage.createId(prefix);
       if (copy.groupId) {
         if (!groupMap.has(copy.groupId)) {
@@ -659,6 +677,17 @@
       if (next.prismLength !== undefined) next.prismLength = Math.round(next.prismLength * avgScale);
       if (next.baseSize !== undefined) next.baseSize = Math.round(next.baseSize * avgScale);
       next.bbox = SmartBoard.Geometry3D.computeBBox(next);
+      return next;
+    }
+    if (origObj.type === 'media' && SmartBoard.Media) {
+      const next = {
+        ...origObj,
+        cx: mapX(origObj.cx),
+        cy: mapY(origObj.cy),
+        width: Math.max(36, Math.round((origObj.width || 100) * avgScale)),
+        height: Math.max(24, Math.round((origObj.height || 100) * avgScale))
+      };
+      next.bbox = SmartBoard.Media.computeBBox(next);
       return next;
     }
     if (origObj.type === 'graph' && SmartBoard.Graphing && origObj.kind === 'plane') {

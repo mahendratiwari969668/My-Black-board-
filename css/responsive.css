@@ -2,6 +2,12 @@
    SmartBoard – Responsive Layout (Tablets, Mobile Portrait & Landscape)
    ========================================================================== */
 
+@media (max-width: 1380px) {
+  .hide-tablet {
+    display: none !important;
+  }
+}
+
 @media (max-width: 1080px) {
   .hide-tablet {
     display: none !important;
@@ -35,6 +41,7 @@
     display: none !important;
   }
 
+  /* Default responsive mobile spacing */
   .top-bar {
     padding: calc(4px * var(--ui-scale)) calc(6px * var(--ui-scale));
     gap: calc(4px * var(--ui-scale));
@@ -93,71 +100,32 @@
     padding: 0 calc(4px * var(--ui-scale));
   }
 
-  /* Move Tool Dock to Bottom on Mobile Portrait */
-  .workspace {
-    flex-direction: column;
-  }
-
-  .tool-dock {
-    order: 2;
-    width: 100%;
-    height: auto;
-    min-height: calc(58px * var(--ui-scale));
-    border-right: none;
-    border-top: 1px solid var(--border-subtle);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-    overflow-x: auto;
-    overflow-y: hidden;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .tool-dock-scroll {
-    flex-direction: row;
-    justify-content: flex-start;
-    padding: calc(6px * var(--ui-scale)) calc(8px * var(--ui-scale));
-    gap: calc(6px * var(--ui-scale));
-    width: max-content;
-    min-width: 100%;
-  }
-
-  .tool-btn {
-    width: auto;
-    min-width: calc(48px * var(--ui-scale));
-    min-height: calc(44px * var(--ui-scale));
-    padding: calc(4px * var(--ui-scale)) calc(8px * var(--ui-scale));
-    flex-shrink: 0;
-  }
-
-  .tool-divider {
-    width: 1px;
+  .orient-auto-btn {
     height: calc(28px * var(--ui-scale));
-    margin: 0 calc(2px * var(--ui-scale));
-    flex-shrink: 0;
+    padding: 0 calc(5px * var(--ui-scale));
+    font-size: calc(10px * var(--ui-scale));
   }
 
-  .canvas-stage {
-    order: 1;
-  }
-
-  /* On mobile, keep only active contextual selection / instrument actions visible */
+  /* On compact widths, keep only active contextual selection / media / instrument actions visible */
   .quick-props-bar {
     top: calc(8px * var(--ui-scale));
     left: calc(8px * var(--ui-scale));
-    max-width: calc(100vw - 16px);
+    max-width: calc(100% - 16px);
     padding: calc(4px * var(--ui-scale)) calc(8px * var(--ui-scale));
     flex-wrap: wrap;
   }
 
-  .quick-props-bar > :not(.quick-selection-actions):not(.quick-select-mode-controls):not(.quick-instrument-controls):not(.quick-geometry-controls):not(.quick-graph-controls):not(.quick-geom3d-controls) {
+  .quick-props-bar > :not(.quick-selection-actions):not(.quick-select-mode-controls):not(.quick-media-controls):not(.quick-instrument-controls):not(.quick-geometry-controls):not(.quick-graph-controls):not(.quick-geom3d-controls) {
     display: none;
   }
 
-  .quick-props-bar:has(.quick-selection-actions.hidden):has(.quick-select-mode-controls.hidden):has(.quick-instrument-controls.hidden):has(.quick-geometry-controls.hidden):has(.quick-graph-controls.hidden):has(.quick-geom3d-controls.hidden) {
+  .quick-props-bar:has(.quick-selection-actions.hidden):has(.quick-select-mode-controls.hidden):has(.quick-media-controls.hidden):has(.quick-instrument-controls.hidden):has(.quick-geometry-controls.hidden):has(.quick-graph-controls.hidden):has(.quick-geom3d-controls.hidden) {
     display: none;
   }
 
   .quick-selection-actions .prop-sep,
   .quick-select-mode-controls .prop-sep,
+  .quick-media-controls .prop-sep,
   .quick-instrument-controls .prop-sep,
   .quick-geometry-controls .prop-sep,
   .quick-graph-controls .prop-sep,
@@ -166,27 +134,13 @@
   }
 
   .quick-select-mode-controls,
+  .quick-media-controls,
   .quick-instrument-controls,
   .quick-geometry-controls,
   .quick-graph-controls,
   .quick-geom3d-controls {
     flex-wrap: wrap;
     gap: calc(5px * var(--ui-scale));
-  }
-
-  .popover-panel.popover-math-tools {
-    left: 0 !important;
-    right: 0;
-    bottom: 0;
-    top: auto !important;
-    width: 100vw;
-    max-width: 100vw;
-    max-height: 70vh;
-    border-radius: calc(16px * var(--ui-scale)) calc(16px * var(--ui-scale)) 0 0;
-  }
-
-  .popover-panel.popover-math-tools .math-panel-scroll {
-    max-height: calc(70vh - 86px * var(--ui-scale));
   }
 
   .quick-geometry-controls .fill-mode-group {
@@ -222,7 +176,7 @@
 
   .text-editor-overlay {
     max-width: calc(100% - 16px);
-    min-width: calc(240px * var(--ui-scale));
+    min-width: min(calc(240px * var(--ui-scale)), calc(100% - 16px));
   }
 
   .modal-dialog {
@@ -244,9 +198,180 @@
   .board-item-actions .fmt-btn {
     min-height: calc(34px * var(--ui-scale));
   }
+}
 
-  .toast-container {
-    bottom: calc(76px * var(--ui-scale));
+/* ==========================================================================
+   Application-Level Orientation Modes (Portrait & Landscape + Auto)
+   Works smoothly across Phone, Tablet, and Desktop viewports without rotating via CSS transform.
+   ========================================================================== */
+
+body.layout-portrait .workspace {
+  flex-direction: column;
+}
+
+body.layout-portrait .tool-dock {
+  order: 2;
+  width: 100%;
+  height: auto;
+  min-height: calc(56px * var(--ui-scale));
+  flex-direction: row;
+  align-items: stretch;
+  border-right: none;
+  border-top: 1px solid var(--border-subtle);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  overflow: hidden;
+}
+
+body.layout-portrait .tool-dock.has-custom-width {
+  width: 100%;
+}
+
+body.layout-portrait .tool-dock-scroll {
+  flex: 1 1 auto;
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: center;
+  padding: calc(6px * var(--ui-scale)) calc(8px * var(--ui-scale));
+  gap: calc(6px * var(--ui-scale));
+  width: auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+body.layout-portrait .sidebar-section {
+  width: auto;
+  flex-direction: row;
+  align-items: center;
+  gap: calc(6px * var(--ui-scale));
+  padding-bottom: 0;
+  padding-right: calc(6px * var(--ui-scale));
+  border-bottom: none;
+  border-right: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+body.layout-portrait .sidebar-section:last-child {
+  border-right: none;
+  padding-right: 0;
+}
+
+body.layout-portrait .sidebar-section-items,
+body.layout-portrait .sidebar-section.cols-2 .sidebar-section-items {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: auto;
+}
+
+body.layout-portrait .sidebar-group-handle {
+  width: auto;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  padding: calc(4px * var(--ui-scale)) calc(2px * var(--ui-scale));
+}
+
+body.layout-portrait .tool-dock-footer {
+  border-top: none;
+  border-left: 1px solid var(--border-subtle);
+  padding: calc(4px * var(--ui-scale)) calc(6px * var(--ui-scale));
+}
+
+body.layout-portrait .layout-editor-bar {
+  bottom: calc(74px * var(--ui-scale));
+  max-height: 44vh;
+  overflow-y: auto;
+}
+
+body.layout-portrait .tool-btn {
+  width: auto;
+  min-width: calc(48px * var(--ui-scale));
+  min-height: calc(44px * var(--ui-scale));
+  padding: calc(4px * var(--ui-scale)) calc(8px * var(--ui-scale));
+  flex-shrink: 0;
+}
+
+body.layout-portrait .tool-divider {
+  width: 1px;
+  height: calc(28px * var(--ui-scale));
+  margin: 0 calc(2px * var(--ui-scale));
+  flex-shrink: 0;
+}
+
+body.layout-portrait .canvas-stage {
+  order: 1;
+}
+
+body.layout-portrait .toast-container {
+  bottom: calc(76px * var(--ui-scale));
+}
+
+body.layout-portrait .popover-panel.popover-math-tools {
+  left: 0 !important;
+  right: 0;
+  bottom: 0;
+  top: auto !important;
+  width: 100vw;
+  max-width: 100vw;
+  max-height: 62vh;
+  border-radius: calc(16px * var(--ui-scale)) calc(16px * var(--ui-scale)) 0 0;
+}
+
+body.layout-portrait .popover-panel.popover-math-tools .math-panel-scroll {
+  max-height: calc(62vh - 86px * var(--ui-scale));
+}
+
+body.layout-landscape .workspace {
+  flex-direction: row;
+}
+
+body.layout-landscape .tool-dock {
+  order: 0;
+  width: var(--dock-width);
+  height: auto;
+  min-height: 0;
+  flex-direction: column;
+  border-top: none;
+  border-right: 1px solid var(--border-subtle);
+  padding-bottom: 0;
+  overflow: hidden;
+}
+
+body.layout-landscape .tool-dock.has-custom-width {
+  width: var(--dock-custom-width, var(--dock-width));
+}
+
+body.layout-landscape .tool-dock-scroll {
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+body.layout-landscape .canvas-stage {
+  order: 1;
+}
+
+body.layout-landscape .popover-panel.popover-math-tools {
+  max-width: calc(100vw - var(--dock-width) - 20px);
+  max-height: calc(100vh - 68px);
+}
+
+/* Very narrow viewports in manual Landscape keep compact sidebar & bottom-sheet fallback width-safe */
+@media (max-width: 520px) {
+  body.layout-landscape .tool-dock {
+    width: calc(50px * var(--ui-scale));
+  }
+  body.layout-landscape .tool-btn {
+    width: calc(40px * var(--ui-scale));
+    min-width: calc(40px * var(--ui-scale));
+    min-height: calc(38px * var(--ui-scale));
+  }
+  body.layout-landscape .tool-name {
+    display: none;
   }
 }
 
@@ -265,60 +390,37 @@
   }
 }
 
-/* Mobile Landscape Optimization (preserve vertical drawing height) */
+/* Mobile & Compact Landscape Optimization (preserve vertical drawing height on short viewports) */
 @media (max-height: 520px) and (min-width: 560px) {
   :root {
     --top-bar-height: calc(42px * var(--ui-scale));
     --dock-width: calc(54px * var(--ui-scale));
   }
 
-  .workspace {
-    flex-direction: row;
-  }
-
-  .tool-dock {
-    order: 0;
-    width: var(--dock-width);
-    height: auto;
-    min-height: 0;
-    border-top: none;
-    border-right: 1px solid var(--border-subtle);
-    padding-bottom: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
-  }
-
-  .tool-dock-scroll {
-    flex-direction: column;
-    width: 100%;
-    min-width: 0;
+  body.layout-landscape .tool-dock-scroll {
     padding: calc(4px * var(--ui-scale));
     gap: calc(3px * var(--ui-scale));
   }
 
-  .tool-btn {
+  body.layout-landscape .tool-btn {
     width: calc(44px * var(--ui-scale));
     min-width: calc(44px * var(--ui-scale));
     min-height: calc(38px * var(--ui-scale));
     padding: calc(3px * var(--ui-scale)) calc(2px * var(--ui-scale));
   }
 
-  .tool-name {
+  body.layout-landscape .tool-name {
     display: none;
   }
 
-  .tool-divider {
+  body.layout-landscape .tool-divider {
     width: calc(28px * var(--ui-scale));
     height: 1px;
     margin: calc(2px * var(--ui-scale)) 0;
   }
 
-  .canvas-stage {
-    order: 1;
-  }
-
   .top-bar {
-    padding: 0 calc(8px * var(--ui-scale));
+    padding: calc(2px * var(--ui-scale)) calc(8px * var(--ui-scale));
   }
 
   .icon-btn {
@@ -336,11 +438,11 @@
     left: calc(6px * var(--ui-scale));
   }
 
-  .quick-props-bar > :not(.quick-selection-actions) {
+  .quick-props-bar > :not(.quick-selection-actions):not(.quick-select-mode-controls):not(.quick-media-controls):not(.quick-instrument-controls):not(.quick-geometry-controls):not(.quick-graph-controls):not(.quick-geom3d-controls) {
     display: none;
   }
 
-  .quick-props-bar:has(.quick-selection-actions.hidden) {
+  .quick-props-bar:has(.quick-selection-actions.hidden):has(.quick-select-mode-controls.hidden):has(.quick-media-controls.hidden):has(.quick-instrument-controls.hidden):has(.quick-geometry-controls.hidden):has(.quick-graph-controls.hidden):has(.quick-geom3d-controls.hidden) {
     display: none;
   }
 }

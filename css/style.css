@@ -405,19 +405,11 @@ textarea:focus-visible {
   border: 1.5px solid #94a3b8;
 }
 
-.undo-redo-group {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(2px * var(--ui-scale));
+.nav-history-btn {
   background: var(--bg-surface-elevated);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  padding: calc(2px * var(--ui-scale));
-}
-
-.undo-redo-group .icon-btn {
-  height: calc(32px * var(--ui-scale));
-  min-width: calc(32px * var(--ui-scale));
+  height: calc(34px * var(--ui-scale));
+  min-width: calc(34px * var(--ui-scale));
 }
 
 /* ==========================================================================
@@ -439,18 +431,87 @@ textarea:focus-visible {
   display: flex;
   flex-direction: column;
   z-index: 30;
+  overflow: hidden;
+}
+
+.tool-dock.has-custom-width {
+  width: var(--dock-custom-width, var(--dock-width));
+}
+
+.tool-dock-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(6px * var(--ui-scale));
+  padding: calc(8px * var(--ui-scale)) calc(6px * var(--ui-scale));
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: thin;
   scrollbar-color: var(--bg-surface-hover) transparent;
 }
 
-.tool-dock-scroll {
+.sidebar-section {
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: calc(4px * var(--ui-scale));
-  padding: calc(8px * var(--ui-scale)) calc(6px * var(--ui-scale));
+  padding-bottom: calc(6px * var(--ui-scale));
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.sidebar-section:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.sidebar-section-items {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--group-gap, 4px) * var(--ui-scale));
+  width: 100%;
+}
+
+.sidebar-section.cols-2 .sidebar-section-items {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  justify-items: center;
+}
+
+.sidebar-group-handle {
+  display: none;
+  width: 100%;
+  text-align: center;
+  font-size: calc(9.5px * var(--ui-scale));
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px dashed rgba(56, 189, 248, 0.5);
+  border-radius: calc(5px * var(--ui-scale));
+  padding: calc(2px * var(--ui-scale)) calc(4px * var(--ui-scale));
+  cursor: grab;
+  user-select: none;
+}
+
+.tool-dock-footer {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: calc(6px * var(--ui-scale)) calc(6px * var(--ui-scale)) calc(8px * var(--ui-scale));
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.edit-layout-btn .tool-name {
+  white-space: normal;
+  text-align: center;
+  line-height: 1.08;
 }
 
 .tool-btn {
@@ -2254,12 +2315,31 @@ input[type="range"] {
   border-color: var(--accent);
 }
 
-/* Fullscreen / Zen Mode */
+/* Fullscreen / Zen Mode: Distraction-free canvas with navbar & sidebar completely hidden */
+.app-shell.zen-fullscreen {
+  margin: 0;
+  padding: 0;
+}
+
 .app-shell.zen-fullscreen .top-bar,
 .app-shell.zen-fullscreen .tool-dock {
-  /* Keep tools accessible in fullscreen? Or show minimal floating exit?
-     Let's keep the canvas maximally spacious: user still needs drawing tools in full-screen board mode,
-     while browser chrome is hidden! And provide floating exit button if fullscreen hides browser bar. */
+  display: none !important;
+}
+
+.app-shell.zen-fullscreen .workspace {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.app-shell.zen-fullscreen .canvas-stage {
+  flex: 1 1 100%;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
 }
 
 .floating-fs-exit {
@@ -2508,4 +2588,453 @@ input[type="range"] {
 .sel-mode-btn.active {
   background: var(--accent-soft);
   color: var(--accent);
+}
+
+/* Phase 6 / Image & PDF Import Controls */
+.drop-zone-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(4px);
+  border: 2px dashed var(--accent);
+  z-index: 42;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.drop-zone-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(6px * var(--ui-scale));
+  padding: calc(20px * var(--ui-scale)) calc(28px * var(--ui-scale));
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-lg);
+  color: var(--text-primary);
+  text-align: center;
+}
+
+.drop-zone-card strong {
+  font-size: calc(15px * var(--ui-scale));
+  color: var(--accent);
+}
+
+.drop-zone-card span {
+  font-size: calc(12px * var(--ui-scale));
+  color: var(--text-secondary);
+}
+
+.quick-media-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: calc(5px * var(--ui-scale));
+}
+
+.quick-media-controls.hidden,
+.pdf-nav-wrap.hidden,
+.import-progress-wrap.hidden {
+  display: none;
+}
+
+.pdf-nav-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(4px * var(--ui-scale));
+}
+
+.pdf-page-input {
+  width: calc(44px * var(--ui-scale));
+  height: calc(24px * var(--ui-scale));
+  text-align: center;
+  border-radius: calc(5px * var(--ui-scale));
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: calc(11px * var(--ui-scale));
+  padding: 0 calc(3px * var(--ui-scale));
+}
+
+.pdf-mode-btn {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: calc(11px * var(--ui-scale));
+  font-weight: 500;
+  padding: calc(5px * var(--ui-scale)) calc(8px * var(--ui-scale));
+  border-radius: calc(5px * var(--ui-scale));
+  cursor: pointer;
+}
+
+.pdf-mode-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.import-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: calc(4px * var(--ui-scale));
+}
+
+.import-progress-track {
+  width: 100%;
+  height: calc(6px * var(--ui-scale));
+  border-radius: 999px;
+  background: var(--bg-app);
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+}
+
+.import-progress-bar {
+  width: 0%;
+  height: 100%;
+  background: var(--accent);
+  transition: width 120ms ease;
+}
+
+.media-layers-list {
+  display: flex;
+  flex-direction: column;
+  gap: calc(5px * var(--ui-scale));
+  max-height: calc(160px * var(--ui-scale));
+  overflow-y: auto;
+}
+
+.media-layer-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(6px * var(--ui-scale));
+  padding: calc(5px * var(--ui-scale)) calc(7px * var(--ui-scale));
+  border-radius: calc(6px * var(--ui-scale));
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+  font-size: calc(11px * var(--ui-scale));
+}
+
+.media-layer-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+
+.media-layer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(3px * var(--ui-scale));
+}
+
+/* Portrait & Landscape Orientation Toggle Control */
+.orientation-control {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(2px * var(--ui-scale));
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: calc(2px * var(--ui-scale));
+  flex-shrink: 0;
+}
+
+.orientation-btn svg {
+  width: calc(15px * var(--ui-scale));
+  height: calc(15px * var(--ui-scale));
+}
+
+.orient-auto-btn {
+  border: none;
+  border-radius: calc(6px * var(--ui-scale));
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: calc(10.5px * var(--ui-scale));
+  font-weight: 600;
+  height: calc(30px * var(--ui-scale));
+  padding: 0 calc(6px * var(--ui-scale));
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.orient-auto-btn:hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+
+.orient-auto-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* ==========================================================================
+   Advanced UI Customization, Drag & Drop Editor & Individual Resizing
+   ========================================================================== */
+
+/* Independent Element Size & Spacing Multipliers (compose cleanly with --ui-scale) */
+[data-layout-id].has-custom-w {
+  width: min(calc(var(--item-w) * var(--ui-scale)), 100%) !important;
+  min-width: min(calc(var(--item-w) * var(--ui-scale)), 100%) !important;
+  max-width: 100% !important;
+}
+
+[data-layout-id].has-custom-h {
+  height: calc(var(--item-h) * var(--ui-scale)) !important;
+  min-height: calc(var(--item-h) * var(--ui-scale)) !important;
+}
+
+[data-layout-id].has-custom-icon svg {
+  width: calc(var(--item-icon) * var(--ui-scale)) !important;
+  height: calc(var(--item-icon) * var(--ui-scale)) !important;
+  flex-shrink: 0;
+}
+
+[data-layout-id].has-custom-font,
+[data-layout-id].has-custom-font .btn-label,
+[data-layout-id].has-custom-font .tool-name,
+[data-layout-id].has-custom-font .mode-label,
+[data-layout-id].has-custom-font .brand-title,
+[data-layout-id].has-custom-font .page-pill-btn,
+[data-layout-id].has-custom-font .ui-zoom-readout-btn,
+[data-layout-id].has-custom-font .orient-auto-btn {
+  font-size: calc(var(--item-font) * var(--ui-scale)) !important;
+  line-height: 1.15;
+}
+
+.custom-nav-item.has-custom-gap {
+  margin-inline-start: calc(var(--item-gap-before) * var(--ui-scale));
+}
+
+body.layout-landscape .custom-side-item.has-custom-gap {
+  margin-top: calc(var(--item-gap-before) * var(--ui-scale));
+}
+
+body.layout-portrait .custom-side-item.has-custom-gap {
+  margin-inline-start: calc(var(--item-gap-before) * var(--ui-scale));
+}
+
+.custom-panel-item.has-custom-panel-w {
+  max-width: min(calc(var(--panel-max-w) * var(--ui-scale)), calc(100% - 20px)) !important;
+}
+
+.custom-panel-item.has-custom-h .mini-action-btn,
+.custom-panel-item.has-custom-h .zoom-btn,
+.custom-panel-item.has-custom-h .zoom-readout-btn {
+  height: calc(var(--item-h) * var(--ui-scale));
+  min-height: calc(var(--item-h) * var(--ui-scale));
+}
+
+/* Edit Layout Visual Mode */
+body.ui-edit-mode .top-bar {
+  outline: 2px dashed rgba(56, 189, 248, 0.55);
+  outline-offset: -2px;
+}
+
+body.ui-edit-mode .tool-dock {
+  outline: 2px dashed rgba(56, 189, 248, 0.55);
+  outline-offset: -2px;
+}
+
+body.ui-edit-mode .sidebar-group-handle {
+  display: block;
+  touch-action: none;
+}
+
+body.ui-edit-mode .sidebar-section {
+  border: 1px dashed rgba(148, 163, 184, 0.35);
+  border-radius: calc(8px * var(--ui-scale));
+  padding: calc(4px * var(--ui-scale)) calc(2px * var(--ui-scale));
+}
+
+body.ui-edit-mode .sidebar-section.is-empty-section {
+  min-height: calc(44px * var(--ui-scale));
+  background: rgba(56, 189, 248, 0.05);
+}
+
+body.ui-edit-mode .top-bar-group.is-empty-zone {
+  min-width: calc(36px * var(--ui-scale));
+  min-height: calc(32px * var(--ui-scale));
+  border: 1px dashed rgba(56, 189, 248, 0.4);
+  border-radius: var(--radius-sm);
+}
+
+body.ui-edit-mode .custom-nav-item,
+body.ui-edit-mode .custom-side-item,
+body.ui-edit-mode .custom-panel-item {
+  position: relative;
+  outline: 1.5px dashed rgba(148, 163, 184, 0.48);
+  outline-offset: 1px;
+  cursor: grab !important;
+  touch-action: none;
+  user-select: none;
+}
+
+body.ui-edit-mode .custom-panel-item > * {
+  pointer-events: none;
+}
+
+body.ui-edit-mode .custom-nav-item:hover,
+body.ui-edit-mode .custom-side-item:hover,
+body.ui-edit-mode .custom-panel-item:hover,
+body.ui-edit-mode .sidebar-section:hover {
+  outline-color: rgba(56, 189, 248, 0.85);
+}
+
+body.ui-edit-mode .ui-custom-selected {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25);
+  z-index: 35;
+}
+
+body.ui-edit-mode .ui-dragging-source {
+  opacity: 0.42;
+}
+
+/* Corner Resize Handle, Insertion Indicator, Drag Ghost */
+.ui-resize-handle {
+  position: fixed;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--accent);
+  border: 2px solid #0f172a;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  cursor: nwse-resize;
+  z-index: 120;
+  touch-action: none;
+  padding: 0;
+}
+
+.ui-drop-indicator {
+  position: fixed;
+  background: #38bdf8;
+  border-radius: 3px;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.9);
+  pointer-events: none;
+  z-index: 130;
+}
+
+.ui-drag-ghost {
+  position: fixed;
+  pointer-events: none;
+  z-index: 140;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid var(--accent);
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+}
+
+/* Floating Layout Editor Bar */
+.layout-editor-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(14px * var(--ui-scale));
+  transform: translateX(-50%);
+  width: min(920px, calc(100vw - 24px));
+  background: rgba(19, 25, 33, 0.96);
+  backdrop-filter: blur(14px);
+  border: 1.5px solid var(--accent);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  padding: calc(8px * var(--ui-scale)) calc(12px * var(--ui-scale));
+  z-index: 95;
+  display: flex;
+  flex-direction: column;
+  gap: calc(7px * var(--ui-scale));
+}
+
+.layout-editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: calc(8px * var(--ui-scale));
+}
+
+.layout-editor-title {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: calc(8px * var(--ui-scale));
+  font-size: calc(12.5px * var(--ui-scale));
+  color: var(--text-primary);
+}
+
+.edit-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+
+.layout-selected-chip {
+  font-size: calc(11.5px * var(--ui-scale));
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: calc(2px * var(--ui-scale)) calc(8px * var(--ui-scale));
+  border-radius: 999px;
+}
+
+.layout-editor-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(6px * var(--ui-scale));
+}
+
+.layout-inspector-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(8px * var(--ui-scale));
+  border-top: 1px solid var(--border-subtle);
+  padding-top: calc(6px * var(--ui-scale));
+}
+
+.layout-inspector-hint {
+  font-size: calc(11.5px * var(--ui-scale));
+  color: var(--text-secondary);
+}
+
+.layout-item-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(8px * var(--ui-scale)) calc(10px * var(--ui-scale));
+  width: 100%;
+}
+
+.layout-ctrl-group {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(4px * var(--ui-scale));
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: calc(6px * var(--ui-scale));
+  padding: calc(3px * var(--ui-scale)) calc(6px * var(--ui-scale));
+}
+
+.layout-ctrl-label {
+  font-size: calc(11px * var(--ui-scale));
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.layout-ctrl-group input[type="range"] {
+  width: calc(64px * var(--ui-scale));
+  accent-color: var(--accent);
 }
