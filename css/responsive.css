@@ -148,9 +148,20 @@
   }
 
   .zoom-hud {
-    right: calc(8px * var(--ui-scale));
-    bottom: calc(8px * var(--ui-scale));
+    right: calc(8px * var(--ui-scale) + env(safe-area-inset-right, 0px));
+    bottom: calc(8px * var(--ui-scale) + env(safe-area-inset-bottom, 0px));
     padding: calc(3px * var(--ui-scale));
+  }
+
+  .fullscreen-floating-toolbar {
+    right: calc(8px * var(--ui-scale) + env(safe-area-inset-right, 0px));
+    padding: calc(4px * var(--ui-scale));
+    gap: calc(4px * var(--ui-scale));
+  }
+
+  .fs-float-btn {
+    width: calc(36px * var(--ui-scale));
+    height: calc(36px * var(--ui-scale));
   }
 
   .zoom-btn {
@@ -444,5 +455,26 @@ body.layout-landscape .popover-panel.popover-math-tools {
 
   .quick-props-bar:has(.quick-selection-actions.hidden):has(.quick-select-mode-controls.hidden):has(.quick-media-controls.hidden):has(.quick-instrument-controls.hidden):has(.quick-geometry-controls.hidden):has(.quick-graph-controls.hidden):has(.quick-geom3d-controls.hidden) {
     display: none;
+  }
+
+  .fullscreen-floating-toolbar {
+    right: calc(8px * var(--ui-scale) + env(safe-area-inset-right, 0px));
+    padding: calc(4px * var(--ui-scale));
+    gap: calc(4px * var(--ui-scale));
+  }
+
+  .fs-float-btn {
+    width: calc(34px * var(--ui-scale));
+    height: calc(34px * var(--ui-scale));
+  }
+
+  .fs-float-btn svg {
+    width: calc(16px * var(--ui-scale));
+    height: calc(16px * var(--ui-scale));
+  }
+
+  .fs-color-swatch {
+    width: calc(17px * var(--ui-scale));
+    height: calc(17px * var(--ui-scale));
   }
 }

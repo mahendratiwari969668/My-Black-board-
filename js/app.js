@@ -86,6 +86,13 @@
     dom.btnInstallApp = document.getElementById('btn-install-app');
     dom.btnFullscreen = document.getElementById('btn-fullscreen');
     dom.btnExitFsFloat = document.getElementById('btn-exit-fullscreen-float');
+    dom.fsFloatingToolbar = document.getElementById('fullscreen-floating-toolbar');
+    dom.btnFsColor = document.getElementById('btn-fs-color');
+    dom.fsColorInput = document.getElementById('fs-color-input');
+    dom.fsColorSwatch = document.getElementById('fs-color-swatch');
+    dom.btnFsEraser = document.getElementById('btn-fs-eraser');
+    dom.fsEraserShapeBadge = document.getElementById('fs-eraser-shape-badge');
+    dom.btnFsSelect = document.getElementById('btn-fs-select');
     dom.btnEditLayout = document.getElementById('btn-edit-layout');
     dom.btnBoards = document.getElementById('btn-boards');
 
@@ -812,6 +819,14 @@
       btn.classList.toggle('active', isMatch);
       btn.setAttribute('aria-pressed', String(isMatch));
     });
+    if (dom.btnFsEraser) {
+      dom.btnFsEraser.classList.toggle('active', tool === 'eraser');
+      dom.btnFsEraser.setAttribute('aria-pressed', String(tool === 'eraser'));
+    }
+    if (dom.btnFsSelect) {
+      dom.btnFsSelect.classList.toggle('active', tool === 'select');
+      dom.btnFsSelect.setAttribute('aria-pressed', String(tool === 'select'));
+    }
 
     dom.stage.classList.remove('tool-select', 'tool-pan', 'tool-text', 'tool-eraser');
     if (tool === 'select') dom.stage.classList.add('tool-select');
@@ -1017,6 +1032,10 @@
       dom.eraserShapeBadge.classList.toggle('square', eShape === 'square');
       dom.eraserShapeBadge.classList.toggle('circle', eShape !== 'square');
     }
+    if (dom.fsEraserShapeBadge) {
+      dom.fsEraserShapeBadge.classList.toggle('square', eShape === 'square');
+      dom.fsEraserShapeBadge.classList.toggle('circle', eShape !== 'square');
+    }
     if (dom.btnToolEraser) {
       dom.btnToolEraser.title = `Eraser: ${eMode === 'stroke' ? 'Stroke' : 'Area'} (${eShape}, ${eSize}px) (E)`;
     }
@@ -1073,6 +1092,8 @@
 
     dom.quickCustomColor.value = resolvedColor;
     dom.popoverCustomColor.value = resolvedColor;
+    if (dom.fsColorInput) dom.fsColorInput.value = resolvedColor;
+    if (dom.fsColorSwatch) dom.fsColorSwatch.style.background = resolvedColor;
     dom.shapeFillColor.value = prefs.fillColor || resolvedColor;
 
     // Swatch active states
@@ -2312,6 +2333,10 @@
     dom.btnFullscreen.querySelector('.icon-enter-fs').classList.toggle('hidden', active);
     dom.btnFullscreen.querySelector('.icon-exit-fs').classList.toggle('hidden', !active);
     dom.btnExitFsFloat.classList.toggle('hidden', !active);
+    if (dom.fsFloatingToolbar) {
+      dom.fsFloatingToolbar.classList.toggle('hidden', !active);
+    }
+    syncToolUI();
     requestAnimationFrame(() => SmartBoard.Canvas.resize());
     setTimeout(() => SmartBoard.Canvas.resize(), 60);
   }
@@ -2901,20 +2926,34 @@
     });
 
     // Color & Brush controls
-    [dom.quickCustomColor, dom.popoverCustomColor].forEach((input) => {
-      input.addEventListener('input', (e) => {
-        prefs.color = e.target.value;
-        prefs.adaptiveInk = false;
-        if (prefs.tool === 'eraser') selectTool('pen');
-        const page = getActivePage();
-        const sel = page && selectedObjectId ? page.objects.find((o) => o.id === selectedObjectId) : null;
-        if (sel && (sel.type === 'graph' || sel.type === 'geometry' || sel.type === 'geometry3d') && sel.kind !== 'plane') {
-          updateObject({ ...sel, color: prefs.color, adaptiveInk: false });
-        }
-        SmartBoard.Storage.savePrefs(prefs);
-        syncStyleUI();
-      });
+    const handleCustomColorPick = (e) => {
+      prefs.color = e.target.value;
+      prefs.adaptiveInk = false;
+      if (prefs.tool === 'eraser') selectTool('pen');
+      const page = getActivePage();
+      const sel = page && selectedObjectId ? page.objects.find((o) => o.id === selectedObjectId) : null;
+      if (sel && (sel.type === 'graph' || sel.type === 'geometry' || sel.type === 'geometry3d') && sel.kind !== 'plane') {
+        updateObject({ ...sel, color: prefs.color, adaptiveInk: false });
+      }
+      SmartBoard.Storage.savePrefs(prefs);
+      syncStyleUI();
+    };
+    [dom.quickCustomColor, dom.popoverCustomColor, dom.fsColorInput].filter(Boolean).forEach((input) => {
+      input.addEventListener('input', handleCustomColorPick);
+      input.addEventListener('change', handleCustomColorPick);
     });
+
+    if (dom.fsFloatingToolbar) {
+      ['pointerdown', 'mousedown', 'touchstart'].forEach((evtName) => {
+        dom.fsFloatingToolbar.addEventListener(evtName, (e) => e.stopPropagation());
+      });
+    }
+    if (dom.btnFsEraser) {
+      dom.btnFsEraser.addEventListener('click', () => selectTool('eraser'));
+    }
+    if (dom.btnFsSelect) {
+      dom.btnFsSelect.addEventListener('click', () => selectTool('select'));
+    }
 
     [dom.quickSizeSlider, dom.popoverSizeSlider].forEach((slider) => {
       slider.addEventListener('input', (e) => updateSize(e.target.value));

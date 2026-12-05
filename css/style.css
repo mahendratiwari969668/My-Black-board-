@@ -2367,6 +2367,94 @@ input[type="range"] {
   height: calc(15px * var(--ui-scale));
 }
 
+/* Fullscreen Right-Side Floating Quick Toolbar */
+.app-shell:not(.zen-fullscreen) .fullscreen-floating-toolbar {
+  display: none !important;
+}
+
+.fullscreen-floating-toolbar {
+  position: absolute;
+  top: 50%;
+  right: calc(12px * var(--ui-scale) + env(safe-area-inset-right, 0px));
+  transform: translateY(-50%);
+  z-index: 26;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(6px * var(--ui-scale));
+  padding: calc(6px * var(--ui-scale));
+  background: rgba(23, 29, 37, 0.9);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.fs-float-btn {
+  position: relative;
+  width: calc(38px * var(--ui-scale));
+  height: calc(38px * var(--ui-scale));
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), transform 80ms ease;
+}
+
+.fs-float-btn svg {
+  width: calc(19px * var(--ui-scale));
+  height: calc(19px * var(--ui-scale));
+  flex-shrink: 0;
+}
+
+.fs-float-btn:hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+
+.fs-float-btn:active {
+  transform: scale(0.95);
+}
+
+.fs-float-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: rgba(56, 189, 248, 0.48);
+}
+
+.fs-color-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+
+.fs-color-swatch {
+  width: calc(20px * var(--ui-scale));
+  height: calc(20px * var(--ui-scale));
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  background: #f5f7f2;
+  pointer-events: none;
+}
+
+.fs-color-btn:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* Toast Notifications */
 .toast-container {
   position: fixed;
