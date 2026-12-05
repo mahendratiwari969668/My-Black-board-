@@ -50,18 +50,62 @@
         return;
       }
 
-      // Zoom shortcuts
-      if (mod && (key === '=' || key === '+')) {
+      // Selection clipboard & editing shortcuts
+      if (mod && !e.altKey && key === 'a') {
+        e.preventDefault();
+        if (actions.selectAll) actions.selectAll();
+        return;
+      }
+      if (mod && !e.altKey && key === 'c') {
+        e.preventDefault();
+        if (actions.copySelected) actions.copySelected();
+        return;
+      }
+      if (mod && !e.altKey && key === 'x') {
+        e.preventDefault();
+        if (actions.cutSelected) actions.cutSelected();
+        return;
+      }
+      if (mod && !e.altKey && key === 'v') {
+        e.preventDefault();
+        if (actions.pasteClipboard) actions.pasteClipboard();
+        return;
+      }
+      if (mod && !e.altKey && key === 'd') {
+        e.preventDefault();
+        if (actions.duplicateSelected) actions.duplicateSelected();
+        return;
+      }
+
+      // UI Zoom shortcuts (Ctrl/Cmd + Alt + = / - / 0)
+      if (mod && e.altKey && (key === '=' || key === '+')) {
+        e.preventDefault();
+        if (actions.uiZoomIn) actions.uiZoomIn();
+        return;
+      }
+      if (mod && e.altKey && key === '-') {
+        e.preventDefault();
+        if (actions.uiZoomOut) actions.uiZoomOut();
+        return;
+      }
+      if (mod && e.altKey && key === '0') {
+        e.preventDefault();
+        if (actions.resetUiZoom) actions.resetUiZoom();
+        return;
+      }
+
+      // Page Zoom shortcuts (Ctrl/Cmd + = / - / 0)
+      if (mod && !e.altKey && (key === '=' || key === '+')) {
         e.preventDefault();
         actions.zoomIn();
         return;
       }
-      if (mod && key === '-') {
+      if (mod && !e.altKey && key === '-') {
         e.preventDefault();
         actions.zoomOut();
         return;
       }
-      if (mod && key === '0') {
+      if (mod && !e.altKey && key === '0') {
         e.preventDefault();
         actions.resetZoom();
         return;

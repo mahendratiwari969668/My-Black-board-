@@ -134,6 +134,22 @@
         <span class="btn-label hide-tablet">Clear Entire Page</span>
       </button>
 
+      <div id="ui-zoom-group" class="ui-zoom-group" role="group" aria-label="Interface UI Zoom">
+        <span class="ui-zoom-label" aria-hidden="true">UI</span>
+        <button id="btn-ui-zoom-out" class="icon-btn compact ui-zoom-btn" type="button" title="UI Zoom Out (Ctrl+Alt+-)" aria-label="UI Zoom Out">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+        </button>
+        <button id="btn-ui-zoom-reset" class="ui-zoom-readout-btn" type="button" title="Reset UI Zoom to 100% (Ctrl+Alt+0)" aria-label="Reset UI Zoom to 100%">100%</button>
+        <button id="btn-ui-zoom-in" class="icon-btn compact ui-zoom-btn" type="button" title="UI Zoom In (Ctrl+Alt+=)" aria-label="UI Zoom In">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+        </button>
+      </div>
+
       <button id="btn-shortcuts" class="icon-btn hide-mobile" type="button" title="Keyboard Shortcuts" aria-label="Keyboard Shortcuts">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="2" y="6" width="20" height="12" rx="2"></rect>
@@ -390,9 +406,70 @@
           <button id="btn-inst-stamp" class="mini-action-btn primary" type="button" title="Draw / Mark with Instrument">Draw</button>
           <button id="btn-inst-hide-focused" class="mini-action-btn danger" type="button" title="Hide Focused Instrument">Hide</button>
         </div>
+        <div id="quick-graph-controls" class="quick-graph-controls hidden">
+          <div class="prop-sep" aria-hidden="true"></div>
+          <span id="quick-graph-name" class="prop-chip-label">Graph</span>
+          <input id="quick-graph-eq" class="quick-graph-eq hidden" type="text" placeholder="y = 2x + 3" aria-label="Edit Selected Equation" />
+          <div id="quick-graph-pt-wrap" class="geom-dim-inputs hidden">
+            <label class="geom-dim-field"><span>X</span><input id="quick-graph-pt-x" type="number" step="0.5" value="0" aria-label="Point X" /></label>
+            <label class="geom-dim-field"><span>Y</span><input id="quick-graph-pt-y" type="number" step="0.5" value="0" aria-label="Point Y" /></label>
+          </div>
+          <button id="btn-graph-quick-apply" class="mini-action-btn primary hidden" type="button">Update</button>
+          <button id="btn-graph-quick-vis" class="mini-action-btn" type="button" title="Show/Hide Selected Graph Object">Hide</button>
+        </div>
+        <div id="quick-geom3d-controls" class="quick-geom3d-controls hidden">
+          <div class="prop-sep" aria-hidden="true"></div>
+          <span id="quick-3d-name" class="prop-chip-label">Cube</span>
+          <div class="geom-dim-inputs">
+            <label id="wrap-3d-d1" class="geom-dim-field" title="Primary Dimension (px)">
+              <span id="lbl-3d-d1">a</span>
+              <input id="q3d-d1" type="number" min="24" max="600" value="120" aria-label="Primary Dimension" />
+            </label>
+            <label id="wrap-3d-d2" class="geom-dim-field hidden" title="Secondary Dimension (px)">
+              <span id="lbl-3d-d2">h</span>
+              <input id="q3d-d2" type="number" min="24" max="600" value="100" aria-label="Secondary Dimension" />
+            </label>
+            <label id="wrap-3d-d3" class="geom-dim-field hidden" title="Depth Dimension (px)">
+              <span id="lbl-3d-d3">d</span>
+              <input id="q3d-d3" type="number" min="20" max="600" value="64" aria-label="Depth Dimension" />
+            </label>
+            <input id="q3d-label" class="quick-3d-label-input" type="text" maxlength="24" placeholder="Label" aria-label="3D Solid Label" />
+            <button id="btn-3d-apply" class="mini-action-btn primary" type="button" title="Place or Update 3D Solid">Apply</button>
+          </div>
+          <button id="btn-3d-rotate" class="mini-action-btn" type="button" title="Rotate +15°">+15°</button>
+          <button id="btn-3d-labels" class="mini-action-btn active" type="button" title="Toggle Dimension Annotations" aria-pressed="true">Dims</button>
+          <button id="btn-3d-hidden-edges" class="mini-action-btn active" type="button" title="Toggle Hidden Dashed Edges" aria-pressed="true">Hidden</button>
+          <select id="q3d-stroke-style" class="quick-3d-select" aria-label="Stroke Style" title="Line Style">
+            <option value="solid">Solid</option>
+            <option value="dashed">Dashed</option>
+            <option value="dotted">Dotted</option>
+          </select>
+          <div class="fill-mode-group" role="group" aria-label="3D Solid Fill">
+            <button class="fill-opt-btn active" type="button" data-fill="none" title="Outline Only">Outline</button>
+            <button class="fill-opt-btn" type="button" data-fill="tinted" title="Translucent Fill">Tinted</button>
+            <button class="fill-opt-btn" type="button" data-fill="solid" title="Solid Fill">Filled</button>
+          </div>
+        </div>
+        <div id="quick-select-mode-controls" class="quick-select-mode-controls hidden">
+          <div class="prop-sep" aria-hidden="true"></div>
+          <div class="fill-mode-group" role="group" aria-label="Selection Mode">
+            <button class="sel-mode-btn active" type="button" data-sel-mode="rectangle" title="Rectangle Select (Drag Box)" aria-pressed="true">Rect</button>
+            <button class="sel-mode-btn" type="button" data-sel-mode="lasso" title="Freeform Lasso Select" aria-pressed="false">Lasso</button>
+          </div>
+          <button id="btn-sel-all" class="mini-action-btn" type="button" title="Select All on Current Page (Ctrl+A)">Select All</button>
+          <button id="btn-sel-paste-quick" class="mini-action-btn hidden" type="button" title="Paste Clipboard (Ctrl+V)">Paste</button>
+        </div>
         <div id="quick-selection-actions" class="quick-selection-actions hidden">
           <div class="prop-sep" aria-hidden="true"></div>
+          <span id="sel-count-chip" class="prop-chip-label">1 selected</span>
           <button id="btn-edit-selected-text" class="mini-action-btn hidden" type="button" title="Edit Selected Text">Edit Text</button>
+          <button id="btn-sel-copy" class="mini-action-btn" type="button" title="Copy Selected (Ctrl+C)">Copy</button>
+          <button id="btn-sel-cut" class="mini-action-btn" type="button" title="Cut Selected (Ctrl+X)">Cut</button>
+          <button id="btn-sel-paste" class="mini-action-btn hidden" type="button" title="Paste (Ctrl+V)">Paste</button>
+          <button id="btn-sel-duplicate" class="mini-action-btn" type="button" title="Duplicate Selected (Ctrl+D)">Duplicate</button>
+          <button id="btn-sel-group" class="mini-action-btn hidden" type="button" title="Group Selected Objects">Group</button>
+          <button id="btn-sel-ungroup" class="mini-action-btn hidden" type="button" title="Ungroup Selected Objects">Ungroup</button>
+          <button id="btn-sel-clear" class="mini-action-btn" type="button" title="Clear Selection (Esc)">Clear</button>
           <button id="btn-delete-selected" class="mini-action-btn danger" type="button" title="Delete Selected Elements (Delete)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="3 6 5 6 21 6"></polyline>
@@ -770,6 +847,220 @@
           <button class="geom-option-btn" type="button" data-geom-tool="circ-semicircle" title="Semicircle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 16a9 9 0 0 1 18 0Z"/></svg><span>Semicircle</span></button>
         </div>
       </div>
+
+      <!-- Category: 3D Geometry -->
+      <div class="math-cat-section" data-category="geometry-3d">
+        <div class="popover-label">3D Geometry</div>
+        <div class="math-tools-grid">
+          <button class="geom3d-option-btn" type="button" data-geom3d-tool="cube" title="Cube"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg><span>Cube</span></button>
+          <button class="geom3d-option-btn" type="button" data-geom3d-tool="cuboid" title="Cuboid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="8" width="13" height="11"/><path d="M3 8l5-4h13v11l-5 4M16 8l5-4"/></svg><span>Cuboid</span></button>
+          <button class="geom3d-option-btn" type="button" data-geom3d-tool="cylinder" title="Cylinder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6"/></svg><span>Cylinder</span></button>
+          <button class="geom3d-option-btn" type="button" data-geom3d-tool="cone" title="Cone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3L4.5 18a7.5 2.5 0 0 0 15 0L12 3z"/><ellipse cx="12" cy="18" rx="7.5" ry="2.5"/></svg><span>Cone</span></button>
+          <button class="geom3d-option-btn" type="button" data-geom3d-tool="sphere" title="Sphere"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="8.5" ry="3"/><ellipse cx="12" cy="12" rx="3.5" ry="8.5"/></svg><span>Sphere</span></button>
+          <button class="geom3d-option-btn" type="button" data-geom3d-tool="triangular-prism" title="Triangular Prism"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><polygon points="3,18 9,8 15,18"/><path d="M9 8l6-3 6 10h-6M15 18l6-3"/></svg><span>Tri. Prism</span></button>
+          <button class="geom3d-option-btn" type="button" data-geom3d-tool="square-pyramid" title="Square Pyramid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3L4 17l7 4 9-3-8-15z"/><path d="M12 3l-1 18"/></svg><span>Pyramid</span></button>
+        </div>
+      </div>
+
+      <!-- Category: Coordinate Plane -->
+      <div class="math-cat-section" data-category="coordinate-plane">
+        <div class="popover-label">Coordinate Plane</div>
+        <div class="graph-row">
+          <button id="btn-graph-place-plane" class="fmt-btn primary full-flex" type="button" title="Place Cartesian Coordinate Plane (Origin 0,0)">Place Coordinate Plane</button>
+          <button id="btn-graph-toggle-plane" class="fmt-btn" type="button" title="Show or Hide Coordinate Plane">Show/Hide</button>
+        </div>
+      </div>
+
+      <!-- Category: Grid Settings -->
+      <div class="math-cat-section" data-category="grid-settings">
+        <div class="popover-label">Grid Settings</div>
+        <div class="graph-fields-grid">
+          <label class="graph-field"><span>X Scale (px)</span><input id="grid-scale-x" type="number" min="12" max="160" value="40" /></label>
+          <label class="graph-field"><span>Y Scale (px)</span><input id="grid-scale-y" type="number" min="12" max="160" value="40" /></label>
+          <label class="graph-field"><span>Unit Step</span><input id="grid-step" type="number" min="0.1" max="100" step="0.5" value="1" /></label>
+          <label class="graph-field"><span>Minor Divs</span><input id="grid-minor" type="number" min="1" max="10" value="2" /></label>
+          <label class="graph-field"><span>Plane W</span><input id="grid-plane-w" type="number" min="220" max="2200" step="20" value="640" /></label>
+          <label class="graph-field"><span>Plane H</span><input id="grid-plane-h" type="number" min="180" max="1600" step="20" value="440" /></label>
+        </div>
+        <div class="graph-toggles-row">
+          <label class="graph-check"><input id="chk-grid-show" type="checkbox" checked /><span>Grid</span></label>
+          <label class="graph-check"><input id="chk-grid-labels" type="checkbox" checked /><span>Labels</span></label>
+          <label class="graph-check"><input id="chk-grid-quadrants" type="checkbox" /><span>Quadrants</span></label>
+          <label class="graph-check"><input id="chk-grid-snap" type="checkbox" /><span>Snap-to-Grid</span></label>
+        </div>
+        <div class="graph-colors-row">
+          <label class="graph-color-field"><span>Axis</span><input id="grid-axis-color" type="color" value="#e2e8f0" /></label>
+          <label class="graph-color-field"><span>Grid</span><input id="grid-line-color" type="color" value="#64748b" /></label>
+          <button id="btn-grid-apply-settings" class="fmt-btn" type="button">Apply Grid</button>
+        </div>
+      </div>
+
+      <!-- Category: Plot Point -->
+      <div class="math-cat-section" data-category="plot-point">
+        <div class="popover-label">Plot Point</div>
+        <div class="graph-fields-row">
+          <label class="graph-field compact"><span>X</span><input id="plot-pt-x" type="number" step="0.5" value="3" /></label>
+          <label class="graph-field compact"><span>Y</span><input id="plot-pt-y" type="number" step="0.5" value="4" /></label>
+          <label class="graph-field compact"><span>Label</span><input id="plot-pt-label" type="text" maxlength="8" value="P" /></label>
+        </div>
+        <div class="graph-row">
+          <button id="btn-plot-point" class="fmt-btn primary full-flex" type="button">Plot (X, Y)</button>
+          <button id="btn-plot-point-tool" class="fmt-btn" type="button" title="Click directly on board to plot points">Click Mode</button>
+        </div>
+      </div>
+
+      <!-- Category: Line Graph -->
+      <div class="math-cat-section" data-category="line-graph">
+        <div class="popover-label-row">
+          <span>Line Graph</span>
+          <span id="line-eq-meta" class="mono-val">m=2, b=3</span>
+        </div>
+        <div class="graph-eq-row">
+          <input id="line-eq-input" class="graph-text-input" type="text" value="y = 2x + 3" placeholder="e.g. y = 2x + 3 or x = 3" aria-label="Straight Line Equation" />
+          <button id="btn-plot-line" class="fmt-btn primary" type="button">Plot</button>
+        </div>
+        <div class="graph-presets-row">
+          <button class="graph-chip-btn" type="button" data-line-preset="y = x">y=x</button>
+          <button class="graph-chip-btn" type="button" data-line-preset="y = 2x + 3">y=2x+3</button>
+          <button class="graph-chip-btn" type="button" data-line-preset="y = -2x + 4">y=-2x+4</button>
+          <button class="graph-chip-btn" type="button" data-line-preset="y = 5">y=5</button>
+          <button class="graph-chip-btn" type="button" data-line-preset="x = 3">x=3</button>
+        </div>
+      </div>
+
+      <!-- Category: Function Graph -->
+      <div class="math-cat-section" data-category="function-graph">
+        <div class="popover-label-row">
+          <span>Function Graph</span>
+          <div class="fill-mode-group" role="group" aria-label="Angle Mode">
+            <button id="btn-func-mode-rad" class="func-angle-btn active" type="button" data-angle-mode="rad">Rad</button>
+            <button id="btn-func-mode-deg" class="func-angle-btn" type="button" data-angle-mode="deg">Deg</button>
+          </div>
+        </div>
+        <div class="graph-eq-row">
+          <input id="func-eq-input" class="graph-text-input" type="text" value="y = x^2" placeholder="e.g. x^2, |x|, sqrt(x), 1/x, sin(x)" aria-label="Function Equation" />
+          <button id="btn-plot-func" class="fmt-btn primary" type="button">Plot</button>
+        </div>
+        <div class="graph-fields-grid two-col">
+          <label class="graph-field"><span>xMin (opt)</span><input id="func-xmin" type="number" step="1" placeholder="auto" /></label>
+          <label class="graph-field"><span>xMax (opt)</span><input id="func-xmax" type="number" step="1" placeholder="auto" /></label>
+        </div>
+        <div class="graph-presets-row">
+          <button class="graph-chip-btn" type="button" data-func-preset="y = x^2">x²</button>
+          <button class="graph-chip-btn" type="button" data-func-preset="y = x^3 - 3x">x³-3x</button>
+          <button class="graph-chip-btn" type="button" data-func-preset="y = |x|">|x|</button>
+          <button class="graph-chip-btn" type="button" data-func-preset="y = sqrt(x)">√x</button>
+          <button class="graph-chip-btn" type="button" data-func-preset="y = 1/x">1/x</button>
+          <button class="graph-chip-btn" type="button" data-func-preset="y = sin(x)">sin(x)</button>
+          <button class="graph-chip-btn" type="button" data-func-preset="y = cos(x)">cos(x)</button>
+          <button class="graph-chip-btn" type="button" data-func-preset="y = tan(x)">tan(x)</button>
+        </div>
+      </div>
+
+      <!-- Category: Graph Analysis & Plotted Items -->
+      <div class="math-cat-section" data-category="graph-analysis">
+        <div class="popover-label-row">
+          <span>Graph Analysis</span>
+          <button id="btn-refresh-analysis" class="mini-action-btn" type="button">Analyze</button>
+        </div>
+        <div id="graph-analysis-results" class="graph-analysis-results">Place a plane, plot points or graphs to inspect intercepts, slope, distance, midpoint &amp; intersections.</div>
+        <div id="graph-objects-list" class="graph-objects-list"></div>
+      </div>
+
+      <!-- Phase 4 Category: Mathematical Symbols -->
+      <div class="math-cat-section" data-category="symbols">
+        <div class="popover-label-row">
+          <span>Symbols</span>
+          <input id="eq-symbol-search" class="eq-search-input" type="search" placeholder="Search symbols..." aria-label="Search Mathematical Symbols" />
+        </div>
+        <div class="eq-cat-tabs" role="tablist" aria-label="Symbol Categories">
+          <button class="eq-cat-tab active" type="button" data-sym-cat="all" aria-pressed="true">All</button>
+          <button class="eq-cat-tab" type="button" data-sym-cat="greek" aria-pressed="false">Greek</button>
+          <button class="eq-cat-tab" type="button" data-sym-cat="arith" aria-pressed="false">Arith</button>
+          <button class="eq-cat-tab" type="button" data-sym-cat="algebra" aria-pressed="false">Algebra</button>
+          <button class="eq-cat-tab" type="button" data-sym-cat="calculus" aria-pressed="false">Calc</button>
+          <button class="eq-cat-tab" type="button" data-sym-cat="sets" aria-pressed="false">Sets</button>
+          <button class="eq-cat-tab" type="button" data-sym-cat="geom" aria-pressed="false">Geom</button>
+          <button class="eq-cat-tab" type="button" data-sym-cat="stats" aria-pressed="false">Stats</button>
+        </div>
+        <div id="eq-symbol-palette-grid" class="eq-symbol-palette-grid" aria-label="Mathematical Symbol Palette"></div>
+      </div>
+
+      <!-- Phase 4 Category: Fractions -->
+      <div class="math-cat-section" data-category="fractions">
+        <div class="popover-label">Fractions</div>
+        <div class="frac-builder-box">
+          <div class="frac-stack">
+            <input id="frac-num-input" class="frac-field-input" type="text" value="a" placeholder="Numerator" aria-label="Fraction Numerator" />
+            <div class="frac-bar-line" aria-hidden="true"></div>
+            <input id="frac-den-input" class="frac-field-input" type="text" value="b" placeholder="Denominator" aria-label="Fraction Denominator" />
+          </div>
+          <div class="frac-builder-actions">
+            <button id="btn-frac-nest-num" class="mini-action-btn" type="button" title="Insert nested fraction inside numerator">+ Nest Num</button>
+            <button id="btn-frac-nest-den" class="mini-action-btn" type="button" title="Insert nested fraction inside denominator">+ Nest Den</button>
+            <button id="btn-insert-fraction" class="fmt-btn primary" type="button">Insert Fraction</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phase 4 Category: Powers and Indices -->
+      <div class="math-cat-section" data-category="powers-indices">
+        <div class="popover-label">Powers and Indices</div>
+        <div class="graph-presets-row">
+          <button class="graph-chip-btn" type="button" data-script-preset="x^{2}">x²</button>
+          <button class="graph-chip-btn" type="button" data-script-preset="x^{3}">x³</button>
+          <button class="graph-chip-btn" type="button" data-script-preset="x^{n}">xⁿ</button>
+          <button class="graph-chip-btn" type="button" data-script-preset="a_{1}">a₁</button>
+          <button class="graph-chip-btn" type="button" data-script-preset="a_{2}">a₂</button>
+          <button class="graph-chip-btn" type="button" data-script-preset="x_{n}">xₙ</button>
+          <button class="graph-chip-btn" type="button" data-script-preset="x_{1}^{2}">x₁²</button>
+        </div>
+        <div class="graph-fields-row">
+          <label class="graph-field compact"><span>Base</span><input id="pow-base-input" type="text" value="x" /></label>
+          <label class="graph-field compact"><span>Sub</span><input id="pow-sub-input" type="text" value="1" /></label>
+          <label class="graph-field compact"><span>Sup</span><input id="pow-sup-input" type="text" value="2" /></label>
+          <button id="btn-insert-script" class="fmt-btn primary" type="button">Insert</button>
+        </div>
+      </div>
+
+      <!-- Phase 4 Category: Roots -->
+      <div class="math-cat-section" data-category="roots">
+        <div class="popover-label">Roots</div>
+        <div class="graph-presets-row">
+          <button class="graph-chip-btn" type="button" data-root-preset="\sqrt{x}">√x</button>
+          <button class="graph-chip-btn" type="button" data-root-preset="\sqrt{x + 2}">√(x+2)</button>
+          <button class="graph-chip-btn" type="button" data-root-preset="\sqrt[3]{x}">∛x</button>
+          <button class="graph-chip-btn" type="button" data-root-preset="\sqrt[n]{x}">ⁿ√x</button>
+        </div>
+        <div class="graph-fields-row">
+          <label class="graph-field compact"><span>Index (n)</span><input id="root-index-input" type="text" placeholder="2" value="" /></label>
+          <label class="graph-field compact"><span>Expression</span><input id="root-body-input" type="text" value="x + 2" /></label>
+          <button id="btn-insert-root" class="fmt-btn primary" type="button">Insert</button>
+        </div>
+      </div>
+
+      <!-- Phase 4 Category: Equation Editor -->
+      <div class="math-cat-section" data-category="equation-editor">
+        <div class="popover-label-row">
+          <span>Equation Editor</span>
+          <select id="eq-font-size" class="compact-select" aria-label="Equation Size">
+            <option value="20">20px</option>
+            <option value="28" selected>28px</option>
+            <option value="36">36px</option>
+            <option value="48">48px</option>
+            <option value="64">64px</option>
+          </select>
+        </div>
+        <textarea id="eq-editor-input" class="eq-editor-input" rows="2" placeholder="Build equation e.g. x = \frac{-b \pm \sqrt{b^{2}-4ac}}{2a}" aria-label="Equation Editor Input"></textarea>
+        <div class="eq-preview-box">
+          <canvas id="eq-live-preview" width="310" height="58" aria-label="Live Equation Preview"></canvas>
+        </div>
+        <div id="eq-compact-keypad" class="eq-compact-keypad" role="group" aria-label="Compact Math Keyboard"></div>
+        <div class="graph-row">
+          <button id="btn-eq-place" class="fmt-btn primary full-flex" type="button">Place on Board</button>
+          <button id="btn-eq-clear" class="fmt-btn" type="button">Clear</button>
+        </div>
+      </div>
     </div>
     <p class="popover-hint">Select any tool to draw, or click objects with Select (V) to drag vertices, rotate &amp; resize.</p>
   </div>
@@ -936,6 +1227,10 @@
       <div class="shortcut-row"><span>Redo</span><kbd>Ctrl + Y</kbd></div>
       <div class="shortcut-row"><span>Save Board</span><kbd>Ctrl + S</kbd></div>
       <div class="shortcut-row"><span>Delete Selected</span><kbd>Delete</kbd></div>
+      <div class="shortcut-row"><span>Select All</span><kbd>Ctrl + A</kbd></div>
+      <div class="shortcut-row"><span>Copy / Cut / Paste / Duplicate</span><kbd>Ctrl + C / X / V / D</kbd></div>
+      <div class="shortcut-row"><span>Page Zoom In / Out / Reset</span><kbd>Ctrl + = / - / 0</kbd></div>
+      <div class="shortcut-row"><span>UI Zoom In / Out / Reset</span><kbd>Ctrl + Alt + = / - / 0</kbd></div>
       <div class="shortcut-row"><span>Exit Tool / Selection</span><kbd>Esc</kbd></div>
     </div>
   </div>
@@ -964,8 +1259,12 @@
   <script defer src="js/drawing-tools.js"></script>
   <script defer src="js/shapes.js"></script>
   <script defer src="js/geometry-tools.js"></script>
+  <script defer src="js/geometry-3d.js"></script>
+  <script defer src="js/graphing-tools.js"></script>
+  <script defer src="js/selection.js"></script>
   <script defer src="js/instruments.js"></script>
   <script defer src="js/text-tools.js"></script>
+  <script defer src="js/equation-editor.js"></script>
   <script defer src="js/export.js"></script>
   <script defer src="js/shortcuts.js"></script>
   <script defer src="js/app.js"></script>

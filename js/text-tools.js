@@ -30,6 +30,7 @@
     '\\le': '≤',
     '\\geq': '≥',
     '\\ge': '≥',
+    '\\propto': '∝',
     '\\infty': '∞',
     '\\pi': 'π',
     '\\theta': 'θ',
@@ -48,6 +49,8 @@
     '\\Sigma': 'Σ',
     '\\Omega': 'Ω',
     '\\int': '∫',
+    '\\iint': '∬',
+    '\\oint': '∮',
     '\\sum': '∑',
     '\\prod': '∏',
     '\\partial': '∂',
@@ -58,6 +61,7 @@
     '\\subseteq': '⊆',
     '\\cup': '∪',
     '\\cap': '∩',
+    '\\emptyset': '∅',
     '\\forall': '∀',
     '\\exists': '∃',
     '\\rightarrow': '→',
@@ -65,8 +69,27 @@
     '\\Rightarrow': '⇒',
     '\\Leftrightarrow': '⇔',
     '\\therefore': '∴',
+    '\\angle': '∠',
+    '\\perp': '⊥',
+    '\\parallel': '∥',
+    '\\triangle': '△',
+    '\\circ': '○',
     '\\degree': '°',
     '\\,': ' '
+  };
+
+  const BIG_OPS = {
+    '\\sum': '∑',
+    '\\prod': '∏',
+    '\\int': '∫',
+    '\\iint': '∬',
+    '\\oint': '∮',
+    '\\lim': 'lim',
+    '∑': '∑',
+    '∏': '∏',
+    '∫': '∫',
+    '∬': '∬',
+    '∮': '∮'
   };
 
   let callbacks = {};
@@ -93,37 +116,32 @@
      Supports: \frac{num}{den}, \sqrt{expr}, √(expr), ^{sup}, _{sub}, macros
      ------------------------------------------------------------------------ */
 
-  function readBracedGroup(str, idx) {
-    if (idx >= str.length || str[idx] !== '{') return null;
+  function readDelimitedGroup(str, idx, openCh, closeCh) {
+    if (idx >= str.length || str[idx] !== openCh) return null;
     let depth = 0;
-    let start = idx + 1;
+    const start = idx + 1;
     for (let i = idx; i < str.length; i++) {
-      if (str[i] === '{') depth++;
-      else if (str[i] === '}') {
+      if (str[i] === openCh) depth++;
+      else if (str[i] === closeCh) {
         depth--;
         if (depth === 0) {
           return { content: str.slice(start, i), nextIdx: i + 1 };
         }
       }
     }
-    // Unclosed brace: take remaining
     return { content: str.slice(start), nextIdx: str.length };
   }
 
+  function readBracedGroup(str, idx) {
+    return readDelimitedGroup(str, idx, '{', '}');
+  }
+
   function readParenGroup(str, idx) {
-    if (idx >= str.length || str[idx] !== '(') return null;
-    let depth = 0;
-    let start = idx + 1;
-    for (let i = idx; i < str.length; i++) {
-      if (str[i] === '(') depth++;
-      else if (str[i] === ')') {
-        depth--;
-        if (depth === 0) {
-          return { content: str.slice(start, i), nextIdx: i + 1 };
-        }
-      }
-    }
-    return { content: str.slice(start), nextIdx: str.length };
+    return readDelimitedGroup(str, idx, '(', ')');
+  }
+
+  function readBracketGroup(str, idx) {
+    return readDelimitedGroup(str, idx, '[', ']');
   }
 
   function parseMathLine(str) {
@@ -162,28 +180,73 @@
         }
       }
 
-      // Check \sqrt{expr} or \sqrt(expr) or √(expr) or √{expr}
-      if (str.startsWith('\\sqrt', i) || str[i] === '√') {
-        const cmdLen = str[i] === '√' ? 1 : 5;
+      // Check \sqrt[n]{expr}, \sqrt{expr}, √(expr), ∛(expr), √x, ∛x
+      if (str.startsWith('\\sqrt', i) || str[i] === '√' || str[i] === '∛') {
+        const isCube = str[i] === '∛';
+        const cmdLen = str.startsWith('\\sqrt', i) ? 5 : 1;
         let p = i + cmdLen;
         while (p < str.length && str[p] === ' ') p++;
+        let rootIndex = isCube ? [{ type: 'text', value: '3' }] : null;
+        if (!isCube) {
+          const idxGrp = readBracketGroup(str, p);
+          if (idxGrp) {
+            rootIndex = parseMathLine(idxGrp.content);
+            p = idxGrp.nextIdx;
+            while (p < str.length && str[p] === ' ') p++;
+          }
+        }
         const braceGrp = readBracedGroup(str, p) || readParenGroup(str, p);
         if (braceGrp) {
           flushText();
           nodes.push({
             type: 'sqrt',
+            index: rootIndex,
             body: parseMathLine(braceGrp.content)
           });
           i = braceGrp.nextIdx;
           continue;
-        } else if (cmdLen === 5 && p < str.length) {
-          // Single char \sqrt x
+        } else if (p < str.length && str[p] !== ' ') {
           flushText();
           nodes.push({
             type: 'sqrt',
+            index: rootIndex,
             body: [{ type: 'text', value: str[p] }]
           });
           i = p + 1;
+          continue;
+        }
+      }
+
+      // Check Big Operators: \sum, \prod, \int, \iint, \oint, \lim (or bare lim_{...}) with optional _{lower} / ^{upper}
+      let bigMatch = null;
+      if (str[i] === '\\') {
+        const m = str.slice(i).match(/^(\\(?:sum|prod|iint|oint|int|lim))(?![A-Za-z])/);
+        if (m) bigMatch = { len: m[1].length, op: BIG_OPS[m[1]] };
+      } else if (BIG_OPS[str[i]]) {
+        bigMatch = { len: 1, op: BIG_OPS[str[i]] };
+      } else if (str.startsWith('lim', i) && (i === 0 || !/[A-Za-z]/.test(str[i - 1])) && str.slice(i + 3).match(/^\s*[_^]/)) {
+        bigMatch = { len: 3, op: 'lim' };
+      }
+      if (bigMatch) {
+        let p = i + bigMatch.len;
+        let lower = null;
+        let upper = null;
+        for (let pass = 0; pass < 2; pass++) {
+          while (p < str.length && str[p] === ' ') p++;
+          if (str[p] === '_' || str[p] === '^') {
+            const isSup = str[p] === '^';
+            const grp = readBracedGroup(str, p + 1);
+            const content = grp ? grp.content : (str[p + 1] || '');
+            p = grp ? grp.nextIdx : p + 2;
+            const parsed = parseMathLine(content);
+            if (isSup) upper = parsed;
+            else lower = parsed;
+          }
+        }
+        if (lower || upper || bigMatch.op === 'lim' || str[i] === '\\') {
+          flushText();
+          nodes.push({ type: 'bigop', op: bigMatch.op, lower, upper });
+          i = p;
           continue;
         }
       }
@@ -304,16 +367,45 @@
 
     if (node.type === 'sqrt') {
       const bodyM = measureNodes(ctx, node.body, fontSize, bold, italic);
-      const radW = fontSize * 0.56;
-      const topPad = Math.max(3, fontSize * 0.18);
-      const rightPad = fontSize * 0.12;
+      const indexSize = Math.max(8, fontSize * 0.50);
+      const indexM = node.index ? measureNodes(ctx, node.index, indexSize, bold, italic) : null;
+      const radW = Math.max(fontSize * 0.56, indexM ? indexM.width + fontSize * 0.34 : 0);
+      const topPad = Math.max(3, fontSize * 0.22);
+      const rightPad = fontSize * 0.14;
       return {
         width: radW + bodyM.width + rightPad,
-        ascent: bodyM.ascent + topPad,
+        ascent: Math.max(bodyM.ascent + topPad, indexM ? fontSize * 0.45 + indexM.ascent : 0),
         descent: bodyM.descent,
         bodyM,
+        indexM,
+        indexSize,
         radW,
         topPad
+      };
+    }
+
+    if (node.type === 'bigop') {
+      const isLim = node.op === 'lim';
+      const opSize = isLim ? fontSize : fontSize * 1.25;
+      ctx.font = makeFont(opSize, bold, italic);
+      const opW = ctx.measureText(node.op).width + fontSize * 0.16;
+      const limSize = Math.max(8, fontSize * 0.58);
+      const lowerM = node.lower ? measureNodes(ctx, node.lower, limSize, bold, italic) : { width: 0, ascent: 0, descent: 0, height: 0 };
+      const upperM = node.upper ? measureNodes(ctx, node.upper, limSize, bold, italic) : { width: 0, ascent: 0, descent: 0, height: 0 };
+      const w = Math.max(opW, lowerM.width, upperM.width) + fontSize * 0.18;
+      const opAsc = isLim ? fontSize * 0.78 : fontSize * 0.92;
+      const opDesc = isLim ? fontSize * 0.22 : fontSize * 0.32;
+      return {
+        width: w,
+        ascent: opAsc + (node.upper ? upperM.height + 2 : 0),
+        descent: opDesc + (node.lower ? lowerM.height + 2 : 0),
+        opW,
+        opSize,
+        opAsc,
+        opDesc,
+        limSize,
+        lowerM,
+        upperM
       };
     }
 
@@ -386,11 +478,16 @@
       const topY = baselineY - m.ascent + Math.max(1, fontSize * 0.06);
       const bottomY = baselineY + m.descent * 0.45;
       const midY = (topY + bottomY) * 0.54;
-      const x0 = x + m.radW * 0.08;
-      const x1 = x + m.radW * 0.30;
-      const x2 = x + m.radW * 0.56;
-      const x3 = x + m.radW * 0.94;
+      const radLeft = x + m.radW - fontSize * 0.56;
+      const x0 = Math.max(x + 1, radLeft + fontSize * 0.05);
+      const x1 = radLeft + fontSize * 0.17;
+      const x2 = radLeft + fontSize * 0.31;
+      const x3 = x + m.radW * 0.96;
       const x4 = x + m.width - fontSize * 0.04;
+
+      if (node.index && m.indexM) {
+        drawNodes(ctx, node.index, x + 1, midY - fontSize * 0.16, m.indexSize, bold, italic, color);
+      }
 
       ctx.save();
       ctx.strokeStyle = color;
@@ -407,6 +504,28 @@
       ctx.restore();
 
       drawNodes(ctx, node.body, x + m.radW, baselineY, fontSize, bold, italic, color);
+      return m.width;
+    }
+
+    if (node.type === 'bigop') {
+      const m = measureNode(ctx, node, fontSize, bold, italic);
+      const centerX = x + m.width * 0.5;
+      ctx.save();
+      ctx.font = makeFont(m.opSize, bold, italic);
+      ctx.fillStyle = color;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(node.op, centerX, baselineY);
+      ctx.restore();
+
+      if (node.upper) {
+        const uy = baselineY - m.opAsc - m.upperM.descent - 2;
+        drawNodes(ctx, node.upper, centerX - m.upperM.width * 0.5, uy, m.limSize, bold, italic, color);
+      }
+      if (node.lower) {
+        const ly = baselineY + m.opDesc + m.lowerM.ascent + 2;
+        drawNodes(ctx, node.lower, centerX - m.lowerM.width * 0.5, ly, m.limSize, bold, italic, color);
+      }
       return m.width;
     }
 
@@ -487,31 +606,48 @@
      Inline Text & Math Editor UI
      ------------------------------------------------------------------------ */
 
-  function updatePreviewCanvas() {
-    if (!mathPreviewCanvas || mathPanelEl.classList.contains('hidden')) return;
-    const pCtx = mathPreviewCanvas.getContext('2d');
+  function renderMathExpressionToCanvas(canvasEl, rawText, opts = {}) {
+    if (!canvasEl) return;
+    const pCtx = canvasEl.getContext('2d');
     const dpr = Math.min(global.devicePixelRatio || 1, 2);
-    const cssW = mathPreviewCanvas.clientWidth || 300;
-    const cssH = 44;
-    if (mathPreviewCanvas.width !== Math.round(cssW * dpr)) {
-      mathPreviewCanvas.width = Math.round(cssW * dpr);
-      mathPreviewCanvas.height = Math.round(cssH * dpr);
+    const cssW = canvasEl.clientWidth || opts.fallbackWidth || 300;
+    const cssH = opts.height || 54;
+    if (canvasEl.width !== Math.round(cssW * dpr) || canvasEl.height !== Math.round(cssH * dpr)) {
+      canvasEl.width = Math.round(cssW * dpr);
+      canvasEl.height = Math.round(cssH * dpr);
     }
 
     pCtx.save();
     pCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     pCtx.clearRect(0, 0, cssW, cssH);
 
-    const firstLine = (inputEl.value || '').split('\n')[0] || '\\frac{a}{b} + \\sqrt{x}';
+    const lines = String(rawText || '').split('\n');
+    const previewSize = opts.fontSize || 19;
+    const bold = Boolean(opts.bold);
+    const italic = Boolean(opts.italic);
+    const color = opts.color || '#f1f5f9';
+    const firstLine = lines[0] || '\\frac{a}{b} + \\sqrt{x}';
     const ast = parseMathLine(firstLine);
-    const previewSize = 18;
-    const m = measureNodes(pCtx, ast, previewSize, boldBtn.classList.contains('active'), italicBtn.classList.contains('active'));
+    const m = measureNodes(pCtx, ast, previewSize, bold, italic);
     const scale = m.width > cssW - 16 ? (cssW - 16) / m.width : 1;
+    const fitH = m.height * scale > cssH - 8 ? Math.min(scale, (cssH - 8) / Math.max(1, m.height)) : scale;
     pCtx.translate(8, 0);
-    pCtx.scale(scale, scale);
-    const baseline = (cssH / scale) * 0.56 + (m.ascent - m.descent) * 0.35;
-    drawNodes(pCtx, ast, 0, baseline, previewSize, boldBtn.classList.contains('active'), italicBtn.classList.contains('active'), '#f1f5f9');
+    pCtx.scale(fitH, fitH);
+    const baseline = (cssH / fitH) * 0.54 + (m.ascent - m.descent) * 0.35;
+    drawNodes(pCtx, ast, 0, baseline, previewSize, bold, italic, color);
     pCtx.restore();
+  }
+
+  function updatePreviewCanvas() {
+    if (!mathPreviewCanvas || mathPanelEl.classList.contains('hidden')) return;
+    renderMathExpressionToCanvas(mathPreviewCanvas, inputEl.value, {
+      fallbackWidth: 300,
+      height: 44,
+      fontSize: 18,
+      bold: boldBtn.classList.contains('active'),
+      italic: italicBtn.classList.contains('active'),
+      color: '#f1f5f9'
+    });
   }
 
   function applyEditorTextareaStyles() {
@@ -659,19 +795,24 @@
     SmartBoard.Canvas.requestRender();
   }
 
-  function insertAtCursor(snippetText, selectStartOffset = null, selectEndOffset = null) {
-    const start = inputEl.selectionStart || 0;
-    const end = inputEl.selectionEnd || 0;
-    const val = inputEl.value;
-    inputEl.value = val.slice(0, start) + snippetText + val.slice(end);
-    inputEl.focus();
+  function insertIntoField(field, snippetText, selectStartOffset = null, selectEndOffset = null) {
+    if (!field) return;
+    const start = field.selectionStart ?? field.value.length;
+    const end = field.selectionEnd ?? field.value.length;
+    const val = field.value || '';
+    field.value = val.slice(0, start) + snippetText + val.slice(end);
+    field.focus();
     if (selectStartOffset !== null && selectEndOffset !== null) {
-      inputEl.setSelectionRange(start + selectStartOffset, start + selectEndOffset);
+      field.setSelectionRange(start + selectStartOffset, start + selectEndOffset);
     } else {
       const pos = start + snippetText.length;
-      inputEl.setSelectionRange(pos, pos);
+      field.setSelectionRange(pos, pos);
     }
-    updatePreviewCanvas();
+    field.dispatchEvent(new Event('input'));
+  }
+
+  function insertAtCursor(snippetText, selectStartOffset = null, selectEndOffset = null) {
+    insertIntoField(inputEl, snippetText, selectStartOffset, selectEndOffset);
   }
 
   function handleSnippetInsert(kind) {
@@ -795,6 +936,37 @@
     }
   }
 
+  function createTextObject(rawText, worldX, worldY, opts = {}) {
+    const measureCanvas = document.createElement('canvas');
+    const measureCtx = measureCanvas.getContext('2d');
+    const obj = {
+      id: opts.id || SmartBoard.Storage.createId('text'),
+      type: 'text',
+      text: String(rawText || ''),
+      x: worldX,
+      y: worldY,
+      fontSize: Number(opts.fontSize || 28),
+      bold: Boolean(opts.bold),
+      italic: Boolean(opts.italic),
+      color: opts.color || '#f5f7f2',
+      adaptiveInk: Boolean(opts.adaptiveInk),
+      isEquation: Boolean(opts.isEquation),
+      opacity: Number(opts.opacity ?? 1),
+      bbox: null
+    };
+    obj.bbox = computeBBox(measureCtx, obj);
+    return obj;
+  }
+
+  function resizeTextObject(obj, newFontSize) {
+    const clamped = Math.max(12, Math.min(120, Math.round(newFontSize)));
+    const measureCanvas = document.createElement('canvas');
+    const measureCtx = measureCanvas.getContext('2d');
+    const next = { ...obj, fontSize: clamped };
+    next.bbox = computeBBox(measureCtx, next);
+    return next;
+  }
+
   SmartBoard.TextTools = {
     init,
     openEditorAt,
@@ -805,6 +977,11 @@
     getEditingObjectId: () => (editingState ? editingState.id : null),
     renderTextObject,
     computeBBox,
-    parseMathLine
+    parseMathLine,
+    renderMathExpressionToCanvas,
+    insertIntoField,
+    insertAtCursor,
+    createTextObject,
+    resizeTextObject
   };
 })(window);

@@ -46,6 +46,7 @@
   // Active drag state for object moving in Select tool, Geometry edit handles, Stroke Eraser & Snap
   let dragObjState = null;
   let editGeomState = null;
+  let marqueeState = null;
   let strokeEraseState = null;
   let activeSnapEdge = null;
 
@@ -272,8 +273,20 @@
     const mode = page.mode;
     const objects = page.objects || [];
 
+    // Pass 1: Coordinate planes underneath ink & curves
+    if (SmartBoard.Graphing) {
+      for (let i = 0; i < objects.length; i++) {
+        const obj = objects[i];
+        if (obj.type === 'graph' && obj.kind === 'plane' && isBBoxVisible(obj.bbox, left, top, right, bottom)) {
+          SmartBoard.Graphing.renderGraphObject(targetCtx, obj, mode, page);
+        }
+      }
+    }
+
+    // Pass 2: Strokes, Shapes, Geometry, Plot Points & Function/Line Graphs
     for (let i = 0; i < objects.length; i++) {
       const obj = objects[i];
+      if (obj.type === 'graph' && obj.kind === 'plane') continue;
       if (!isBBoxVisible(obj.bbox, left, top, right, bottom)) continue;
       if (obj.type === 'stroke') {
         if (obj.tool === 'highlighter' || (obj.opacity < 0.99 && obj.tool !== 'eraser')) {
@@ -290,6 +303,10 @@
         SmartBoard.Shapes.renderShape(targetCtx, obj, mode);
       } else if (obj.type === 'geometry' && SmartBoard.Geometry) {
         SmartBoard.Geometry.renderGeometry(targetCtx, obj, mode);
+      } else if (obj.type === 'geometry3d' && SmartBoard.Geometry3D) {
+        SmartBoard.Geometry3D.renderSolid3D(targetCtx, obj, mode);
+      } else if (obj.type === 'graph' && SmartBoard.Graphing) {
+        SmartBoard.Graphing.renderGraphObject(targetCtx, obj, mode, page);
       }
     }
 
@@ -356,6 +373,10 @@
     }
     if (obj.type === 'geometry' && SmartBoard.Geometry) {
       SmartBoard.Geometry.renderSelectionHandles(targetCtx, obj, camera.zoom);
+    } else if (obj.type === 'geometry3d' && SmartBoard.Geometry3D) {
+      SmartBoard.Geometry3D.renderSelectionHandles(targetCtx, obj, camera.zoom);
+    } else if (obj.type === 'graph' && SmartBoard.Graphing) {
+      SmartBoard.Graphing.renderSelectionHandles(targetCtx, obj, camera.zoom);
     }
     targetCtx.restore();
   }
@@ -451,6 +472,15 @@
       ctx.restore();
     }
 
+    const activeSolid3D = SmartBoard.Geometry3D ? SmartBoard.Geometry3D.getActiveSolid() : null;
+    if (activeSolid3D) {
+      ctx.save();
+      ctx.translate(camera.panX, camera.panY);
+      ctx.scale(camera.zoom, camera.zoom);
+      SmartBoard.Geometry3D.renderSolid3D(ctx, activeSolid3D, page.mode);
+      ctx.restore();
+    }
+
     // 4. Vector Text & Math Objects + Selection Outline
     ctx.save();
     ctx.translate(camera.panX, camera.panY);
@@ -464,12 +494,22 @@
       bottom: (viewHeight - camera.panY) / (camera.zoom || 1) + tPad
     });
 
-    const selectedId = callbacks.getSelectedObjectId();
-    if (selectedId) {
-      const selObj = page.objects.find((o) => o.id === selectedId);
+    const selectedIds = callbacks.getSelectedIds ? callbacks.getSelectedIds() : (callbacks.getSelectedObjectId() ? [callbacks.getSelectedObjectId()] : []);
+    if (selectedIds.length === 1) {
+      const selObj = page.objects.find((o) => o.id === selectedIds[0]);
       if (selObj) {
         renderSelectionOutline(ctx, selObj, camera, page);
       }
+    } else if (selectedIds.length > 1 && SmartBoard.Selection) {
+      const selObjs = selectedIds.map((id) => page.objects.find((o) => o.id === id)).filter(Boolean);
+      if (selObjs.length > 1) {
+        SmartBoard.Selection.renderMultiSelection(ctx, selObjs, camera.zoom);
+      } else if (selObjs.length === 1) {
+        renderSelectionOutline(ctx, selObjs[0], camera, page);
+      }
+    }
+    if (marqueeState && SmartBoard.Selection) {
+      SmartBoard.Selection.renderMarquee(ctx, marqueeState, camera.zoom);
     }
     ctx.restore();
 
@@ -663,30 +703,38 @@
     callbacks.onCameraChange(page.camera);
   }
 
+  function hitTestSingle(page, obj, wx, wy, tol) {
+    if (!obj || (SmartBoard.Selection && !SmartBoard.Selection.isSelectable(obj))) return false;
+    const b = obj.bbox;
+    if (!b) return false;
+    if (wx < b.minX - tol || wx > b.maxX + tol || wy < b.minY - tol || wy > b.maxY + tol) return false;
+    if (obj.type === 'text') return true;
+    if (obj.type === 'shape') return SmartBoard.Shapes.hitTest(obj, wx, wy, tol);
+    if (obj.type === 'geometry' && SmartBoard.Geometry) return SmartBoard.Geometry.hitTest(obj, wx, wy, tol);
+    if (obj.type === 'geometry3d' && SmartBoard.Geometry3D) return SmartBoard.Geometry3D.hitTest(obj, wx, wy, tol);
+    if (obj.type === 'graph' && SmartBoard.Graphing) return SmartBoard.Graphing.hitTest(obj, wx, wy, tol, page);
+    if (obj.type === 'stroke') return SmartBoard.DrawingTools.hitTest(obj, wx, wy, tol);
+    return false;
+  }
+
   function hitTestObject(page, wx, wy) {
     const objects = page.objects || [];
     const tol = 8 / (page.camera?.zoom || 1);
 
-    for (let i = objects.length - 1; i >= 0; i--) {
-      const obj = objects[i];
-      if (obj.type === 'stroke' && obj.tool === 'eraser') continue;
-      const b = obj.bbox;
-      if (!b) continue;
-      if (wx >= b.minX - tol && wx <= b.maxX + tol && wy >= b.minY - tol && wy <= b.maxY + tol) {
-        if (obj.type === 'text') return obj;
-        if (obj.type === 'shape') {
-          if (SmartBoard.Shapes.hitTest(obj, wx, wy, tol)) return obj;
-        } else if (obj.type === 'geometry' && SmartBoard.Geometry) {
-          if (SmartBoard.Geometry.hitTest(obj, wx, wy, tol)) return obj;
-        } else if (obj.type === 'stroke') {
-          if (SmartBoard.DrawingTools.hitTest(obj, wx, wy, tol)) return obj;
-        }
+    // Prioritize foreground objects before background coordinate planes
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = objects.length - 1; i >= 0; i--) {
+        const obj = objects[i];
+        if (obj.type === 'stroke' && obj.tool === 'eraser') continue;
+        const isPlane = obj.type === 'graph' && obj.kind === 'plane';
+        if ((pass === 0 && isPlane) || (pass === 1 && !isPlane)) continue;
+        if (hitTestSingle(page, obj, wx, wy, tol)) return obj;
       }
     }
     return null;
   }
 
-  function translateObject(obj, dx, dy) {
+  function translateObject(obj, dx, dy, page = null) {
     if (obj.type === 'text') {
       return {
         ...obj,
@@ -716,6 +764,12 @@
     }
     if (obj.type === 'geometry' && SmartBoard.Geometry) {
       return SmartBoard.Geometry.translateGeometry(obj, dx, dy);
+    }
+    if (obj.type === 'geometry3d' && SmartBoard.Geometry3D) {
+      return SmartBoard.Geometry3D.translateSolid(obj, dx, dy);
+    }
+    if (obj.type === 'graph' && SmartBoard.Graphing) {
+      return SmartBoard.Graphing.translateGraphObject(obj, dx, dy, page);
     }
     if (obj.type === 'stroke') {
       const moved = {
@@ -842,6 +896,9 @@
       if (gestureMode === 'stroke-erase') {
         strokeEraseState = null;
       }
+      if (gestureMode === 'marquee') {
+        marqueeState = null;
+      }
       if (gestureMode === 'edit-geometry') {
         editGeomState = null;
       }
@@ -897,15 +954,46 @@
     }
 
     if (tool === 'select') {
-      const currentSelId = callbacks.getSelectedObjectId();
-      if (currentSelId && SmartBoard.Geometry) {
-        const currentSel = page.objects.find((o) => o.id === currentSelId);
-        if (currentSel && currentSel.type === 'geometry') {
-          const handleHit = SmartBoard.Geometry.hitTestHandle(currentSel, world.x, world.y, page.camera.zoom);
+      const selIds = callbacks.getSelectedIds ? callbacks.getSelectedIds() : (callbacks.getSelectedObjectId() ? [callbacks.getSelectedObjectId()] : []);
+      const selObjs = selIds.map((id) => page.objects.find((o) => o.id === id)).filter((o) => o && (!SmartBoard.Selection || SmartBoard.Selection.isSelectable(o)));
+      const selMode = callbacks.getSelectionMode ? callbacks.getSelectionMode() : 'rectangle';
+      const tol = 8 / (page.camera?.zoom || 1);
+
+      if (selObjs.length === 1) {
+        const currentSel = selObjs[0];
+        if (currentSel.type === 'text' && currentSel.bbox) {
+          const pad = 6 / page.camera.zoom;
+          const hx = currentSel.bbox.maxX + pad;
+          const hy = currentSel.bbox.maxY + pad;
+          if (Math.hypot(world.x - hx, world.y - hy) <= 16 / Math.max(0.25, page.camera.zoom)) {
+            callbacks.pushUndoSnapshot();
+            editGeomState = {
+              id: currentSel.id,
+              engineType: 'text-resize',
+              origObj: currentSel,
+              startWorldX: world.x,
+              startWorldY: world.y,
+              moved: false
+            };
+            gestureMode = 'edit-geometry';
+            requestRender();
+            return;
+          }
+        }
+        const engine = currentSel.type === 'geometry'
+          ? SmartBoard.Geometry
+          : currentSel.type === 'geometry3d'
+            ? SmartBoard.Geometry3D
+            : currentSel.type === 'graph'
+              ? SmartBoard.Graphing
+              : null;
+        if (engine) {
+          const handleHit = engine.hitTestHandle(currentSel, world.x, world.y, page.camera.zoom);
           if (handleHit) {
             callbacks.pushUndoSnapshot();
             editGeomState = {
               id: currentSel.id,
+              engineType: currentSel.type,
               origObj: currentSel,
               handle: handleHit,
               moved: false
@@ -915,13 +1003,34 @@
             return;
           }
         }
+      } else if (selObjs.length > 1 && SmartBoard.Selection) {
+        const comboBox = SmartBoard.Selection.computeCombinedBBox(selObjs);
+        const cornerHit = SmartBoard.Selection.getMultiResizeHandleAt(comboBox, world.x, world.y, page.camera.zoom);
+        if (cornerHit) {
+          callbacks.pushUndoSnapshot();
+          editGeomState = {
+            engineType: 'multi-resize',
+            cornerId: cornerHit.id,
+            origBox: comboBox,
+            origObjs: selObjs.map((o) => ({ ...o })),
+            moved: false
+          };
+          gestureMode = 'edit-geometry';
+          requestRender();
+          return;
+        }
       }
-      const hit = hitTestObject(page, world.x, world.y);
-      if (hit) {
-        callbacks.setSelectedObjectId(hit.id);
+
+      // If pointer lands on an already-selected object (or inside multi-selection bbox in rectangle mode), drag all selected objects together
+      const hitSelected = selObjs.some((o) => hitTestSingle(page, o, world.x, world.y, tol));
+      const inComboBox = selObjs.length > 1 && selMode !== 'lasso' && SmartBoard.Selection && (() => {
+        const cb = SmartBoard.Selection.computeCombinedBBox(selObjs);
+        return cb && world.x >= cb.minX - tol && world.x <= cb.maxX + tol && world.y >= cb.minY - tol && world.y <= cb.maxY + tol;
+      })();
+      if (hitSelected || inComboBox) {
         callbacks.pushUndoSnapshot();
         dragObjState = {
-          id: hit.id,
+          items: selObjs.map((o) => ({ id: o.id, origObj: o })),
           startWorldX: world.x,
           startWorldY: world.y,
           lastWorldX: world.x,
@@ -929,10 +1038,65 @@
           moved: false
         };
         gestureMode = 'drag-object';
-      } else {
-        callbacks.setSelectedObjectId(null);
+        requestRender();
+        return;
       }
+
+      const hit = hitTestObject(page, world.x, world.y);
+      if (selMode === 'lasso') {
+        marqueeState = {
+          mode: 'lasso',
+          startX: world.x,
+          startY: world.y,
+          curX: world.x,
+          curY: world.y,
+          points: [{ x: world.x, y: world.y }],
+          hitFallbackId: hit ? hit.id : null
+        };
+        gestureMode = 'marquee';
+        requestRender();
+        return;
+      }
+
+      // Rectangle mode: foreground unselected object selects & drags immediately (preserving single-click workflow & groups)
+      if (hit && !(hit.type === 'graph' && hit.kind === 'plane')) {
+        const nextIds = SmartBoard.Selection
+          ? SmartBoard.Selection.expandGroupIds(page, [hit.id])
+          : [hit.id];
+        if (callbacks.setSelectedIds) callbacks.setSelectedIds(nextIds);
+        else callbacks.setSelectedObjectId(hit.id);
+        const dragObjs = nextIds.map((id) => page.objects.find((o) => o.id === id)).filter(Boolean);
+        callbacks.pushUndoSnapshot();
+        dragObjState = {
+          items: dragObjs.map((o) => ({ id: o.id, origObj: o })),
+          startWorldX: world.x,
+          startWorldY: world.y,
+          lastWorldX: world.x,
+          lastWorldY: world.y,
+          moved: false
+        };
+        gestureMode = 'drag-object';
+        requestRender();
+        return;
+      }
+
+      // Empty canvas or background plane -> start Rectangle Selection Box
+      marqueeState = {
+        mode: 'rectangle',
+        startX: world.x,
+        startY: world.y,
+        curX: world.x,
+        curY: world.y,
+        points: null,
+        hitFallbackId: hit ? hit.id : null
+      };
+      gestureMode = 'marquee';
       requestRender();
+      return;
+    }
+
+    if (tool === 'plot-point' && SmartBoard.Graphing && callbacks.placePlotPointAt) {
+      callbacks.placePlotPointAt(world.x, world.y);
       return;
     }
 
@@ -963,6 +1127,13 @@
     if (tool === 'geometry' && SmartBoard.Geometry) {
       gestureMode = 'tool';
       SmartBoard.Geometry.startGeometry(world.x, world.y, callbacks.getGeometryConfig(page.mode), page);
+      requestRender();
+      return;
+    }
+
+    if (tool === 'geometry3d' && SmartBoard.Geometry3D) {
+      gestureMode = 'tool';
+      SmartBoard.Geometry3D.startSolid(world.x, world.y, callbacks.getSolid3DConfig(page.mode));
       requestRender();
       return;
     }
@@ -1040,17 +1211,75 @@
       return;
     }
 
-    if (gestureMode === 'edit-geometry' && editGeomState && SmartBoard.Geometry) {
-      const idx = page.objects.findIndex((o) => o.id === editGeomState.id);
-      if (idx !== -1) {
+    if (gestureMode === 'marquee' && marqueeState) {
+      marqueeState.curX = world.x;
+      marqueeState.curY = world.y;
+      if (marqueeState.mode === 'lasso' && marqueeState.points) {
+        const lastPt = marqueeState.points[marqueeState.points.length - 1];
+        const minStep = 2.5 / Math.max(0.25, page.camera.zoom || 1);
+        if (Math.hypot(world.x - lastPt.x, world.y - lastPt.y) >= minStep) {
+          marqueeState.points.push({ x: world.x, y: world.y });
+        }
+      }
+      requestRender();
+      return;
+    }
+
+    if (gestureMode === 'edit-geometry' && editGeomState) {
+      if (editGeomState.engineType === 'multi-resize' && SmartBoard.Selection) {
+        const ob = editGeomState.origBox;
+        const nb = { ...ob };
+        const cid = editGeomState.cornerId;
+        const minSpan = 20;
+        if (cid.includes('e')) nb.maxX = Math.max(ob.minX + minSpan, world.x);
+        if (cid.includes('w')) nb.minX = Math.min(ob.maxX - minSpan, world.x);
+        if (cid.includes('s')) nb.maxY = Math.max(ob.minY + minSpan, world.y);
+        if (cid.includes('n')) nb.minY = Math.min(ob.maxY - minSpan, world.y);
         editGeomState.moved = true;
-        page.objects[idx] = SmartBoard.Geometry.applyHandleDrag(
+        for (const orig of editGeomState.origObjs) {
+          const iObj = page.objects.findIndex((o) => o.id === orig.id);
+          if (iObj !== -1) {
+            page.objects[iObj] = SmartBoard.Selection.scaleObjectInGroup(orig, ob, nb, page);
+          }
+        }
+        SmartBoard.Graphing?.refreshLinkedBBoxes?.(page);
+        inkDirty = true;
+        if (callbacks.onSelectionMutated) callbacks.onSelectionMutated();
+        requestRender();
+        return;
+      }
+      const idx = page.objects.findIndex((o) => o.id === editGeomState.id);
+      if (idx !== -1 && editGeomState.engineType === 'text-resize') {
+        const orig = editGeomState.origObj;
+        const origW = Math.max(20, orig.bbox.maxX - orig.bbox.minX);
+        const origH = Math.max(20, orig.bbox.maxY - orig.bbox.minY);
+        const curW = Math.max(20, world.x - orig.x);
+        const curH = Math.max(20, world.y - orig.y);
+        const scale = Math.max(curW / origW, curH / origH);
+        const nextSize = (orig.fontSize || 26) * scale;
+        editGeomState.moved = true;
+        page.objects[idx] = SmartBoard.TextTools.resizeTextObject(orig, nextSize);
+        if (callbacks.onSelectionMutated) callbacks.onSelectionMutated();
+        requestRender();
+        return;
+      }
+      const engine = editGeomState.engineType === 'graph'
+        ? SmartBoard.Graphing
+        : editGeomState.engineType === 'geometry3d'
+          ? SmartBoard.Geometry3D
+          : SmartBoard.Geometry;
+      if (idx !== -1 && engine) {
+        editGeomState.moved = true;
+        page.objects[idx] = engine.applyHandleDrag(
           editGeomState.origObj,
           editGeomState.handle,
           world.x,
           world.y,
           e.shiftKey
         );
+        if (editGeomState.engineType === 'graph' && page.objects[idx].kind === 'plane') {
+          SmartBoard.Graphing.refreshLinkedBBoxes(page);
+        }
         inkDirty = true;
         if (callbacks.onSelectionMutated) callbacks.onSelectionMutated();
         requestRender();
@@ -1058,21 +1287,57 @@
       return;
     }
 
-    if (gestureMode === 'drag-object' && dragObjState) {
+    if (gestureMode === 'drag-object' && dragObjState && Array.isArray(dragObjState.items)) {
+      const items = dragObjState.items;
+      if (items.length === 1) {
+        const single = items[0];
+        const idx = page.objects.findIndex((o) => o.id === single.id);
+        if (idx === -1) return;
+        const target = page.objects[idx];
+        if (target.type === 'graph' && target.kind === 'plot-point' && SmartBoard.Graphing) {
+          const totalDx = world.x - dragObjState.startWorldX;
+          const totalDy = world.y - dragObjState.startWorldY;
+          if (Math.hypot(totalDx, totalDy) > 0.5) {
+            dragObjState.moved = true;
+            const pCtx = SmartBoard.Graphing.getPlaneContext(single.origObj, page);
+            const rawMx = single.origObj.mx + totalDx / pCtx.pxPerUnitX;
+            const rawMy = single.origObj.my - totalDy / pCtx.pxPerUnitY;
+            const coords = pCtx.snapToGrid
+              ? SmartBoard.Graphing.snapMathCoords(rawMx, rawMy, pCtx)
+              : { mx: Number(rawMx.toFixed(2)), my: Number(rawMy.toFixed(2)) };
+            const updated = { ...single.origObj, mx: coords.mx, my: coords.my };
+            updated.bbox = SmartBoard.Graphing.computeBBox(updated, page, pCtx);
+            page.objects[idx] = updated;
+            inkDirty = true;
+            if (callbacks.onSelectionMutated) callbacks.onSelectionMutated();
+            requestRender();
+          }
+          return;
+        }
+      }
+
       const dx = world.x - dragObjState.lastWorldX;
       const dy = world.y - dragObjState.lastWorldY;
       if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) {
         dragObjState.moved = true;
         dragObjState.lastWorldX = world.x;
         dragObjState.lastWorldY = world.y;
-        const idx = page.objects.findIndex((o) => o.id === dragObjState.id);
-        if (idx !== -1) {
-          page.objects[idx] = translateObject(page.objects[idx], dx, dy);
-          if (page.objects[idx].type !== 'text') {
-            inkDirty = true;
-          }
-          requestRender();
+        let planeMoved = false;
+        let nonTextMoved = false;
+        for (const item of items) {
+          const idx = page.objects.findIndex((o) => o.id === item.id);
+          if (idx === -1) continue;
+          const movedObj = translateObject(page.objects[idx], dx, dy, page);
+          page.objects[idx] = movedObj;
+          if (movedObj.type === 'graph' && movedObj.kind === 'plane') planeMoved = true;
+          if (movedObj.type !== 'text') nonTextMoved = true;
         }
+        if (planeMoved && SmartBoard.Graphing) {
+          SmartBoard.Graphing.refreshLinkedBBoxes(page);
+        }
+        if (nonTextMoved) inkDirty = true;
+        if (callbacks.onSelectionMutated) callbacks.onSelectionMutated();
+        requestRender();
       }
       return;
     }
@@ -1098,6 +1363,8 @@
         SmartBoard.Shapes.updateShape(wx, wy, e.shiftKey);
       } else if (tool === 'geometry' && SmartBoard.Geometry) {
         SmartBoard.Geometry.updateGeometry(wx, wy, e.shiftKey);
+      } else if (tool === 'geometry3d' && SmartBoard.Geometry3D) {
+        SmartBoard.Geometry3D.updateSolid(wx, wy, e.shiftKey);
       } else {
         const movePressure = e.pointerType === 'pen' ? (e.pressure > 0 ? e.pressure : 0.5) : 0.5;
         SmartBoard.DrawingTools.moveStroke(
@@ -1166,6 +1433,55 @@
       return;
     }
 
+    if (gestureMode === 'marquee' && marqueeState) {
+      const page = callbacks.getPage();
+      const zoom = page?.camera?.zoom || 1;
+      const setSel = (ids) => {
+        if (callbacks.setSelectedIds) callbacks.setSelectedIds(ids);
+        else callbacks.setSelectedObjectId(ids.length > 0 ? ids[0] : null);
+      };
+      if (SmartBoard.Selection) {
+        if (marqueeState.mode === 'rectangle') {
+          const w = Math.abs(marqueeState.curX - marqueeState.startX);
+          const h = Math.abs(marqueeState.curY - marqueeState.startY);
+          if (w < 5 / zoom && h < 5 / zoom) {
+            if (marqueeState.hitFallbackId) {
+              setSel(SmartBoard.Selection.expandGroupIds(page, [marqueeState.hitFallbackId]));
+            } else {
+              setSel([]);
+            }
+          } else {
+            const rect = {
+              minX: Math.min(marqueeState.startX, marqueeState.curX),
+              minY: Math.min(marqueeState.startY, marqueeState.curY),
+              maxX: Math.max(marqueeState.startX, marqueeState.curX),
+              maxY: Math.max(marqueeState.startY, marqueeState.curY)
+            };
+            setSel(SmartBoard.Selection.findObjectsInRect(page, rect));
+          }
+        } else if (marqueeState.mode === 'lasso') {
+          const pts = marqueeState.points || [];
+          let maxSpan = 0;
+          for (const p of pts) {
+            maxSpan = Math.max(maxSpan, Math.hypot(p.x - marqueeState.startX, p.y - marqueeState.startY));
+          }
+          if (pts.length < 3 || maxSpan < 6 / zoom) {
+            if (marqueeState.hitFallbackId) {
+              setSel(SmartBoard.Selection.expandGroupIds(page, [marqueeState.hitFallbackId]));
+            } else {
+              setSel([]);
+            }
+          } else {
+            setSel(SmartBoard.Selection.findObjectsInLasso(page, pts));
+          }
+        }
+      }
+      marqueeState = null;
+      gestureMode = 'none';
+      requestRender();
+      return;
+    }
+
     if (gestureMode === 'edit-geometry') {
       if (editGeomState && !editGeomState.moved) {
         callbacks.discardLastUndoSnapshot();
@@ -1215,6 +1531,11 @@
         const finishedGeom = SmartBoard.Geometry.finishGeometry();
         if (finishedGeom) {
           callbacks.commitObject(finishedGeom);
+        }
+      } else if (tool === 'geometry3d' && SmartBoard.Geometry3D) {
+        const finishedSolid = SmartBoard.Geometry3D.finishSolid();
+        if (finishedSolid) {
+          callbacks.commitObject(finishedSolid);
         }
       } else {
         const finishedStroke = SmartBoard.DrawingTools.finishStroke();
@@ -1320,11 +1641,15 @@
     if (SmartBoard.Geometry) {
       SmartBoard.Geometry.cancelGeometry();
     }
+    if (SmartBoard.Geometry3D) {
+      SmartBoard.Geometry3D.cancelSolid();
+    }
     if (SmartBoard.Instruments) {
       SmartBoard.Instruments.handlePointerUp();
     }
     activeSnapEdge = null;
     editGeomState = null;
+    marqueeState = null;
     gestureMode = 'none';
     dragObjState = null;
     strokeEraseState = null;
@@ -1339,6 +1664,7 @@
     markInkDirty,
     renderPageToContext,
     getContentBounds,
+    translateObject,
     screenToWorld,
     worldToScreen,
     zoomBy,

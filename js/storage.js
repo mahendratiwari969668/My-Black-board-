@@ -245,7 +245,9 @@
       opacity: 1,
       fontSize: 26,
       bold: false,
-      italic: false
+      italic: false,
+      uiScale: 1,
+      selectionMode: 'rectangle'
     };
     try {
       const raw = global.localStorage.getItem(PREFS_KEY);

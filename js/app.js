@@ -33,9 +33,17 @@
     'freehand-shape': 'Freehand'
   };
 
+  const UI_ZOOM_MIN = 0.7;
+  const UI_ZOOM_MAX = 1.5;
+  const UI_ZOOM_STEP = 0.1;
+  const UI_ZOOM_DEFAULT = 1.0;
+
   let board = null;
   let prefs = null;
   let selectedObjectId = null;
+  let selectedIds = [];
+  let clipboardObjects = [];
+  let pasteOffsetCount = 0;
   const pageHistory = new Map(); // pageId -> { undoStack: [], redoStack: [] }
   let autoSaveTimer = null;
   let isDirty = false;
@@ -127,8 +135,79 @@
     dom.btnInstRotateStep = document.getElementById('btn-inst-rotate-step');
     dom.btnInstStamp = document.getElementById('btn-inst-stamp');
     dom.btnInstHideFocused = document.getElementById('btn-inst-hide-focused');
+    dom.quickGraphControls = document.getElementById('quick-graph-controls');
+    dom.quickGraphName = document.getElementById('quick-graph-name');
+    dom.quickGraphEq = document.getElementById('quick-graph-eq');
+    dom.quickGraphPtWrap = document.getElementById('quick-graph-pt-wrap');
+    dom.quickGraphPtX = document.getElementById('quick-graph-pt-x');
+    dom.quickGraphPtY = document.getElementById('quick-graph-pt-y');
+    dom.btnGraphQuickApply = document.getElementById('btn-graph-quick-apply');
+    dom.btnGraphQuickVis = document.getElementById('btn-graph-quick-vis');
+
+    dom.quickGeom3DControls = document.getElementById('quick-geom3d-controls');
+    dom.quick3DName = document.getElementById('quick-3d-name');
+    dom.wrap3DD1 = document.getElementById('wrap-3d-d1');
+    dom.lbl3DD1 = document.getElementById('lbl-3d-d1');
+    dom.q3dD1 = document.getElementById('q3d-d1');
+    dom.wrap3DD2 = document.getElementById('wrap-3d-d2');
+    dom.lbl3DD2 = document.getElementById('lbl-3d-d2');
+    dom.q3dD2 = document.getElementById('q3d-d2');
+    dom.wrap3DD3 = document.getElementById('wrap-3d-d3');
+    dom.lbl3DD3 = document.getElementById('lbl-3d-d3');
+    dom.q3dD3 = document.getElementById('q3d-d3');
+    dom.q3dLabel = document.getElementById('q3d-label');
+    dom.btn3DApply = document.getElementById('btn-3d-apply');
+    dom.btn3DRotate = document.getElementById('btn-3d-rotate');
+    dom.btn3DLabels = document.getElementById('btn-3d-labels');
+    dom.btn3DHiddenEdges = document.getElementById('btn-3d-hidden-edges');
+    dom.q3dStrokeStyle = document.getElementById('q3d-stroke-style');
+
+    dom.btnGraphPlacePlane = document.getElementById('btn-graph-place-plane');
+    dom.btnGraphTogglePlane = document.getElementById('btn-graph-toggle-plane');
+    dom.gridScaleX = document.getElementById('grid-scale-x');
+    dom.gridScaleY = document.getElementById('grid-scale-y');
+    dom.gridStep = document.getElementById('grid-step');
+    dom.gridMinor = document.getElementById('grid-minor');
+    dom.gridPlaneW = document.getElementById('grid-plane-w');
+    dom.gridPlaneH = document.getElementById('grid-plane-h');
+    dom.chkGridShow = document.getElementById('chk-grid-show');
+    dom.chkGridLabels = document.getElementById('chk-grid-labels');
+    dom.chkGridQuadrants = document.getElementById('chk-grid-quadrants');
+    dom.chkGridSnap = document.getElementById('chk-grid-snap');
+    dom.gridAxisColor = document.getElementById('grid-axis-color');
+    dom.gridLineColor = document.getElementById('grid-line-color');
+    dom.btnGridApplySettings = document.getElementById('btn-grid-apply-settings');
+
+    dom.plotPtX = document.getElementById('plot-pt-x');
+    dom.plotPtY = document.getElementById('plot-pt-y');
+    dom.plotPtLabel = document.getElementById('plot-pt-label');
+    dom.btnPlotPoint = document.getElementById('btn-plot-point');
+    dom.btnPlotPointTool = document.getElementById('btn-plot-point-tool');
+
+    dom.lineEqMeta = document.getElementById('line-eq-meta');
+    dom.lineEqInput = document.getElementById('line-eq-input');
+    dom.btnPlotLine = document.getElementById('btn-plot-line');
+
+    dom.funcEqInput = document.getElementById('func-eq-input');
+    dom.funcXmin = document.getElementById('func-xmin');
+    dom.funcXmax = document.getElementById('func-xmax');
+    dom.btnPlotFunc = document.getElementById('btn-plot-func');
+    dom.btnRefreshAnalysis = document.getElementById('btn-refresh-analysis');
+    dom.graphAnalysisResults = document.getElementById('graph-analysis-results');
+    dom.graphObjectsList = document.getElementById('graph-objects-list');
+    dom.quickSelectModeControls = document.getElementById('quick-select-mode-controls');
+    dom.btnSelAll = document.getElementById('btn-sel-all');
+    dom.btnSelPasteQuick = document.getElementById('btn-sel-paste-quick');
     dom.quickSelectionActions = document.getElementById('quick-selection-actions');
+    dom.selCountChip = document.getElementById('sel-count-chip');
     dom.btnEditSelectedText = document.getElementById('btn-edit-selected-text');
+    dom.btnSelCopy = document.getElementById('btn-sel-copy');
+    dom.btnSelCut = document.getElementById('btn-sel-cut');
+    dom.btnSelPaste = document.getElementById('btn-sel-paste');
+    dom.btnSelDuplicate = document.getElementById('btn-sel-duplicate');
+    dom.btnSelGroup = document.getElementById('btn-sel-group');
+    dom.btnSelUngroup = document.getElementById('btn-sel-ungroup');
+    dom.btnSelClear = document.getElementById('btn-sel-clear');
     dom.btnDeleteSelected = document.getElementById('btn-delete-selected');
     dom.btnDockDelete = document.getElementById('btn-dock-delete');
 
@@ -159,6 +238,11 @@
     dom.btnZoomIn = document.getElementById('btn-zoom-in');
     dom.btnZoomOut = document.getElementById('btn-zoom-out');
     dom.btnFitScreen = document.getElementById('btn-fit-screen');
+
+    dom.uiZoomGroup = document.getElementById('ui-zoom-group');
+    dom.uiZoomReadout = document.getElementById('btn-ui-zoom-reset');
+    dom.btnUiZoomIn = document.getElementById('btn-ui-zoom-in');
+    dom.btnUiZoomOut = document.getElementById('btn-ui-zoom-out');
 
     dom.modalBackdrop = document.getElementById('modal-backdrop');
     dom.modalPages = document.getElementById('modal-pages');
@@ -280,11 +364,147 @@
     if (idx === -1) return;
     pushUndoSnapshot();
     page.objects.splice(idx, 1);
-    if (selectedObjectId === id) {
-      selectedObjectId = null;
-    }
+    selectedIds = selectedIds.filter((sid) => sid !== id);
+    selectedObjectId = selectedIds.length === 1 ? selectedIds[0] : null;
     SmartBoard.Canvas.markInkDirty();
     scheduleAutoSave();
+    syncSelectionUI();
+  }
+
+  function setSelectedIds(ids) {
+    const page = getActivePage();
+    const seen = new Set();
+    const clean = [];
+    if (page && Array.isArray(page.objects)) {
+      for (const id of ids || []) {
+        if (seen.has(id)) continue;
+        const obj = page.objects.find((o) => o.id === id);
+        if (obj && (!SmartBoard.Selection || SmartBoard.Selection.isSelectable(obj))) {
+          seen.add(id);
+          clean.push(id);
+        }
+      }
+    }
+    selectedIds = clean;
+    selectedObjectId = clean.length === 1 ? clean[0] : null;
+    syncSelectionUI();
+    SmartBoard.Canvas.requestRender();
+  }
+
+  function getSelectedObjects(page = getActivePage()) {
+    if (!page || !Array.isArray(page.objects)) return [];
+    const idSet = new Set(selectedIds);
+    return page.objects.filter((o) => idSet.has(o.id) && (!SmartBoard.Selection || SmartBoard.Selection.isSelectable(o)));
+  }
+
+  function deleteSelectedObjects() {
+    const page = getActivePage();
+    if (!page || selectedIds.length === 0) return;
+    const targets = getSelectedObjects(page);
+    if (targets.length === 0) return;
+    const removeSet = new Set(targets.map((o) => o.id));
+    pushUndoSnapshot();
+    page.objects = page.objects.filter((o) => !removeSet.has(o.id));
+    selectedIds = [];
+    selectedObjectId = null;
+    SmartBoard.Canvas.markInkDirty();
+    scheduleAutoSave();
+    syncSelectionUI();
+  }
+
+  function copySelectedObjects() {
+    const objs = getSelectedObjects();
+    if (objs.length === 0) return false;
+    clipboardObjects = JSON.parse(JSON.stringify(objs));
+    pasteOffsetCount = 0;
+    syncSelectionUI();
+    showToast(`Copied ${objs.length} ${objs.length === 1 ? 'item' : 'items'}`, 'success');
+    return true;
+  }
+
+  function cutSelectedObjects() {
+    if (!copySelectedObjects()) return false;
+    deleteSelectedObjects();
+    return true;
+  }
+
+  function pasteClipboardObjects() {
+    const page = getActivePage();
+    if (!page || !clipboardObjects.length || !SmartBoard.Selection) return false;
+    pasteOffsetCount += 1;
+    const shift = 24 * pasteOffsetCount;
+    const clones = SmartBoard.Selection.cloneObjects(
+      clipboardObjects,
+      shift,
+      shift,
+      (obj, dx, dy) => SmartBoard.Canvas.translateObject(obj, dx, dy, page)
+    );
+    commitObjects(clones);
+    if (prefs.tool !== 'select') selectTool('select');
+    setSelectedIds(clones.map((c) => c.id));
+    return true;
+  }
+
+  function duplicateSelectedObjects() {
+    const page = getActivePage();
+    const objs = getSelectedObjects(page);
+    if (!page || objs.length === 0 || !SmartBoard.Selection) return false;
+    const clones = SmartBoard.Selection.cloneObjects(
+      objs,
+      24,
+      24,
+      (obj, dx, dy) => SmartBoard.Canvas.translateObject(obj, dx, dy, page)
+    );
+    commitObjects(clones);
+    setSelectedIds(clones.map((c) => c.id));
+    return true;
+  }
+
+  function groupSelectedObjects() {
+    const page = getActivePage();
+    const objs = getSelectedObjects(page);
+    if (!page || objs.length < 2) return false;
+    const gid = SmartBoard.Storage.createId('grp');
+    const idSet = new Set(objs.map((o) => o.id));
+    pushUndoSnapshot();
+    page.objects = page.objects.map((o) => (idSet.has(o.id) ? { ...o, groupId: gid } : o));
+    SmartBoard.Canvas.markInkDirty();
+    scheduleAutoSave();
+    syncSelectionUI();
+    return true;
+  }
+
+  function ungroupSelectedObjects() {
+    const page = getActivePage();
+    const objs = getSelectedObjects(page);
+    if (!page || !objs.some((o) => o.groupId)) return false;
+    const idSet = new Set(objs.map((o) => o.id));
+    pushUndoSnapshot();
+    page.objects = page.objects.map((o) => {
+      if (!idSet.has(o.id)) return o;
+      const next = { ...o };
+      delete next.groupId;
+      return next;
+    });
+    SmartBoard.Canvas.markInkDirty();
+    scheduleAutoSave();
+    syncSelectionUI();
+    return true;
+  }
+
+  function selectAllCurrentPage() {
+    const page = getActivePage();
+    if (!page || !SmartBoard.Selection) return;
+    if (prefs.tool !== 'select') {
+      selectTool('select');
+    }
+    const ids = SmartBoard.Selection.selectAllIds(page);
+    setSelectedIds(ids);
+  }
+
+  function setSelectionMode(mode) {
+    prefs.selectionMode = mode === 'lasso' ? 'lasso' : 'rectangle';
+    SmartBoard.Storage.savePrefs(prefs);
     syncSelectionUI();
   }
 
@@ -297,9 +517,7 @@
     SmartBoard.TextTools.cancelEditor();
     hist.redoStack.push(page.objects.slice());
     page.objects = hist.undoStack.pop();
-    if (selectedObjectId && !page.objects.some((o) => o.id === selectedObjectId)) {
-      selectedObjectId = null;
-    }
+    setSelectedIds(selectedIds);
     SmartBoard.Canvas.markInkDirty();
     syncUndoRedoButtons();
     syncSelectionUI();
@@ -315,9 +533,7 @@
     SmartBoard.TextTools.cancelEditor();
     hist.undoStack.push(page.objects.slice());
     page.objects = hist.redoStack.pop();
-    if (selectedObjectId && !page.objects.some((o) => o.id === selectedObjectId)) {
-      selectedObjectId = null;
-    }
+    setSelectedIds(selectedIds);
     SmartBoard.Canvas.markInkDirty();
     syncUndoRedoButtons();
     syncSelectionUI();
@@ -480,6 +696,31 @@
     dom.zoomReadout.textContent = `${zoomPct}%`;
   }
 
+  function clampUiScale(val) {
+    const n = Math.round((Number(val) || UI_ZOOM_DEFAULT) * 10) / 10;
+    return Math.max(UI_ZOOM_MIN, Math.min(UI_ZOOM_MAX, n));
+  }
+
+  function syncUiZoomUI() {
+    const scale = clampUiScale(prefs?.uiScale ?? UI_ZOOM_DEFAULT);
+    const pct = Math.round(scale * 100);
+    if (dom.uiZoomReadout) dom.uiZoomReadout.textContent = `${pct}%`;
+    if (dom.btnUiZoomOut) dom.btnUiZoomOut.disabled = scale <= UI_ZOOM_MIN + 0.001;
+    if (dom.btnUiZoomIn) dom.btnUiZoomIn.disabled = scale >= UI_ZOOM_MAX - 0.001;
+  }
+
+  function applyUiScale(nextScale, { save = true } = {}) {
+    const scale = clampUiScale(nextScale);
+    if (prefs) prefs.uiScale = scale;
+    document.documentElement.style.setProperty('--ui-scale', String(scale));
+    syncUiZoomUI();
+    if (save && prefs) SmartBoard.Storage.savePrefs(prefs);
+    if (openPopoverId) closePopovers();
+    requestAnimationFrame(() => {
+      if (SmartBoard.Canvas) SmartBoard.Canvas.resize();
+    });
+  }
+
   function syncToolUI() {
     const tool = prefs.tool;
     dom.toolButtons.forEach((btn) => {
@@ -513,6 +754,102 @@
     syncEraserUI();
     syncSelectionUI();
     syncGeometryUI();
+    syncGeom3DUI();
+    syncGraphingUI();
+  }
+
+  function getSolidDimValues(obj) {
+    if (!obj) return { d1: 110, d2: 100, d3: 90 };
+    switch (obj.kind) {
+      case 'cube': return { d1: Math.round(obj.edge || 110), d2: 100, d3: 90 };
+      case 'cuboid': return { d1: Math.round(obj.length || 150), d2: Math.round(obj.height || 100), d3: Math.round(obj.depth || 90) };
+      case 'cylinder': return { d1: Math.round(obj.radius || 55), d2: Math.round(obj.height || 140), d3: 90 };
+      case 'cone': return { d1: Math.round(obj.radius || 60), d2: Math.round(obj.height || 140), d3: 90 };
+      case 'sphere': return { d1: Math.round(obj.radius || 70), d2: 100, d3: 90 };
+      case 'triangular-prism': return { d1: Math.round(obj.baseWidth || 110), d2: Math.round(obj.baseHeight || 95), d3: Math.round(obj.prismLength || 110) };
+      case 'square-pyramid': return { d1: Math.round(obj.baseSize || 130), d2: Math.round(obj.height || 145), d3: 90 };
+      default: return { d1: 110, d2: 100, d3: 90 };
+    }
+  }
+
+  function applySolidDimValues(obj, d1, d2, d3) {
+    const next = { ...obj };
+    const k = next.kind;
+    const clampV = (v, min, max) => Math.max(min, Math.min(max, Number.isFinite(v) ? v : min));
+    if (k === 'cube') {
+      next.edge = clampV(d1, 36, 420);
+    } else if (k === 'cuboid') {
+      next.length = clampV(d1, 40, 520);
+      next.height = clampV(d2, 36, 460);
+      next.depth = clampV(d3, 24, 340);
+    } else if (k === 'cylinder' || k === 'cone') {
+      next.radius = clampV(d1, 20, 280);
+      next.height = clampV(d2, 40, 520);
+    } else if (k === 'sphere') {
+      next.radius = clampV(d1, 24, 320);
+    } else if (k === 'triangular-prism') {
+      next.baseWidth = clampV(d1, 36, 420);
+      next.baseHeight = clampV(d2, 36, 420);
+      next.prismLength = clampV(d3, 24, 340);
+    } else if (k === 'square-pyramid') {
+      next.baseSize = clampV(d1, 40, 440);
+      next.height = clampV(d2, 40, 520);
+    }
+    return next;
+  }
+
+  function syncGeom3DUI() {
+    if (!SmartBoard.Geometry3D || !dom.quickGeom3DControls) return;
+    const page = getActivePage();
+    const selObj = page && selectedObjectId ? page.objects.find((o) => o.id === selectedObjectId) : null;
+    const isSel3D = Boolean(selObj && selObj.type === 'geometry3d');
+    const show = prefs.tool === 'geometry3d' || isSel3D;
+    const activeKind = isSel3D ? selObj.kind : (prefs.solid3dKind || 'cube');
+    const meta = SmartBoard.Geometry3D.SOLID_CATALOG[activeKind] || SmartBoard.Geometry3D.SOLID_CATALOG.cube;
+
+    if (dom.popoverInstruments) {
+      dom.popoverInstruments.querySelectorAll('.geom3d-option-btn').forEach((btn) => {
+        const match = prefs.tool === 'geometry3d' && btn.dataset.geom3dTool === (prefs.solid3dKind || 'cube');
+        btn.classList.toggle('active', match);
+        btn.setAttribute('aria-pressed', String(match));
+      });
+    }
+    if (dom.btnToolInstruments) {
+      const hasInst = SmartBoard.Instruments && SmartBoard.Instruments.getVisibleIds().length > 0;
+      dom.btnToolInstruments.classList.toggle('has-active-inst', hasInst || prefs.tool === 'geometry' || prefs.tool === 'geometry3d');
+    }
+
+    dom.quickGeom3DControls.classList.toggle('hidden', !show);
+    if (!show) return;
+
+    dom.quick3DName.textContent = meta.label;
+    dom.wrap3DD1.classList.toggle('hidden', !meta.d1Label);
+    if (meta.d1Label) dom.lbl3DD1.textContent = meta.d1Label;
+    dom.wrap3DD2.classList.toggle('hidden', !meta.d2Label);
+    if (meta.d2Label) dom.lbl3DD2.textContent = meta.d2Label;
+    dom.wrap3DD3.classList.toggle('hidden', !meta.d3Label);
+    if (meta.d3Label) dom.lbl3DD3.textContent = meta.d3Label;
+
+    const refObj = isSel3D ? selObj : SmartBoard.Geometry3D.createDefaultSolid(activeKind, { x: 0, y: 0 }, {});
+    const dims = getSolidDimValues(refObj);
+    if (document.activeElement !== dom.q3dD1) dom.q3dD1.value = dims.d1;
+    if (document.activeElement !== dom.q3dD2) dom.q3dD2.value = dims.d2;
+    if (document.activeElement !== dom.q3dD3) dom.q3dD3.value = dims.d3;
+    if (document.activeElement !== dom.q3dLabel) dom.q3dLabel.value = isSel3D ? (selObj.label || '') : (prefs.solid3dLabel || '');
+
+    const labelsOn = isSel3D ? selObj.showLabels !== false : (prefs.geomLabels !== false);
+    dom.btn3DLabels.classList.toggle('active', labelsOn);
+    dom.btn3DLabels.setAttribute('aria-pressed', String(labelsOn));
+
+    const hiddenOn = isSel3D ? selObj.showHiddenEdges !== false : (prefs.solid3dHiddenEdges !== false);
+    dom.btn3DHiddenEdges.classList.toggle('active', hiddenOn);
+    dom.btn3DHiddenEdges.setAttribute('aria-pressed', String(hiddenOn));
+
+    dom.q3dStrokeStyle.value = isSel3D ? (selObj.strokeStyle || 'solid') : (prefs.solid3dStrokeStyle || 'solid');
+    const effFill = isSel3D ? (selObj.fillMode || 'tinted') : (prefs.fillMode || 'tinted');
+    dom.quickGeom3DControls.querySelectorAll('.fill-opt-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.fill === effFill);
+    });
   }
 
   function syncGeometryUI() {
@@ -667,20 +1004,244 @@
     });
   }
 
+  function readGridSettingsFromUI() {
+    return {
+      pxPerUnitX: Number(dom.gridScaleX?.value || 40),
+      pxPerUnitY: Number(dom.gridScaleY?.value || 40),
+      unitStepX: Number(dom.gridStep?.value || 1),
+      unitStepY: Number(dom.gridStep?.value || 1),
+      minorDivisions: Number(dom.gridMinor?.value || 2),
+      width: Number(dom.gridPlaneW?.value || 640),
+      height: Number(dom.gridPlaneH?.value || 440),
+      showGrid: dom.chkGridShow ? dom.chkGridShow.checked : true,
+      showLabels: dom.chkGridLabels ? dom.chkGridLabels.checked : true,
+      showQuadrants: dom.chkGridQuadrants ? dom.chkGridQuadrants.checked : false,
+      snapToGrid: dom.chkGridSnap ? dom.chkGridSnap.checked : false,
+      axisColor: dom.gridAxisColor?.value || '',
+      gridColor: dom.gridLineColor?.value || ''
+    };
+  }
+
+  function ensurePlaneContext(page) {
+    const existing = SmartBoard.Graphing.findActivePlane(page);
+    if (existing) {
+      return { plane: existing, pCtx: SmartBoard.Graphing.getPlaneContext(null, page), autoCreatedPlane: null };
+    }
+    const vp = SmartBoard.Canvas.getViewportSize();
+    const center = SmartBoard.Canvas.screenToWorld(vp.width * 0.5, vp.height * 0.5, page.camera);
+    const createdPlane = SmartBoard.Graphing.createPlane(center, readGridSettingsFromUI());
+    return { plane: createdPlane, pCtx: createdPlane, autoCreatedPlane: createdPlane };
+  }
+
+  function commitGraphItem(obj, autoCreatedPlane) {
+    if (autoCreatedPlane) {
+      commitObjects([autoCreatedPlane, obj]);
+    } else {
+      commitObject(obj);
+    }
+    syncGraphingUI();
+  }
+
+  function syncGraphingUI() {
+    if (!SmartBoard.Graphing) return;
+    const page = getActivePage();
+    if (!page) return;
+    const plane = SmartBoard.Graphing.findActivePlane(page);
+
+    if (plane && dom.gridScaleX) {
+      dom.gridScaleX.value = plane.pxPerUnitX;
+      dom.gridScaleY.value = plane.pxPerUnitY;
+      dom.gridStep.value = plane.unitStepX;
+      dom.gridMinor.value = plane.minorDivisions;
+      dom.gridPlaneW.value = plane.width;
+      dom.gridPlaneH.value = plane.height;
+      dom.chkGridShow.checked = plane.showGrid !== false;
+      dom.chkGridLabels.checked = plane.showLabels !== false;
+      dom.chkGridQuadrants.checked = Boolean(plane.showQuadrants);
+      dom.chkGridSnap.checked = Boolean(plane.snapToGrid);
+    }
+
+    // Angle mode toggle buttons
+    const curAngleMode = prefs.funcAngleMode === 'deg' ? 'deg' : 'rad';
+    document.querySelectorAll('.func-angle-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.angleMode === curAngleMode);
+    });
+    if (dom.btnPlotPointTool) {
+      dom.btnPlotPointTool.classList.toggle('active', prefs.tool === 'plot-point');
+    }
+
+    // Live linear eq meta preview
+    if (dom.lineEqInput && dom.lineEqMeta) {
+      const lp = SmartBoard.Graphing.parseLinearEquation(dom.lineEqInput.value);
+      dom.lineEqMeta.textContent = !lp.ok
+        ? 'invalid'
+        : lp.isVertical
+          ? `x=${Number(lp.xIntercept.toFixed(2))}`
+          : `m=${Number(lp.slope.toFixed(2))}, b=${Number(lp.yIntercept.toFixed(2))}`;
+    }
+
+    // Plotted graph objects list
+    if (dom.graphObjectsList) {
+      const items = (page.objects || []).filter((o) => o.type === 'graph');
+      dom.graphObjectsList.innerHTML = '';
+      for (const item of items) {
+        const row = document.createElement('div');
+        row.className = 'graph-obj-item';
+        const title = document.createElement('span');
+        title.className = 'graph-obj-item-title';
+        title.textContent = item.kind === 'plane'
+          ? `Plane (${item.width}×${item.height})`
+          : item.kind === 'plot-point'
+            ? `${item.label || 'Pt'} (${item.mx}, ${item.my})`
+            : item.equation || item.kind;
+        const actions = document.createElement('div');
+        actions.className = 'graph-obj-item-actions';
+
+        const selBtn = document.createElement('button');
+        selBtn.type = 'button';
+        selBtn.className = 'mini-action-btn';
+        selBtn.textContent = 'Select';
+        selBtn.addEventListener('click', () => {
+          selectTool('select');
+          selectedObjectId = item.id;
+          syncSelectionUI();
+          SmartBoard.Canvas.requestRender();
+        });
+
+        const visBtn = document.createElement('button');
+        visBtn.type = 'button';
+        visBtn.className = 'mini-action-btn';
+        visBtn.textContent = item.visible === false ? 'Show' : 'Hide';
+        visBtn.addEventListener('click', () => {
+          updateObject({ ...item, visible: item.visible === false });
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'mini-action-btn danger';
+        delBtn.textContent = 'Del';
+        delBtn.addEventListener('click', () => {
+          deleteObjectById(item.id);
+        });
+
+        actions.appendChild(selBtn);
+        actions.appendChild(visBtn);
+        actions.appendChild(delBtn);
+        row.appendChild(title);
+        row.appendChild(actions);
+        dom.graphObjectsList.appendChild(row);
+      }
+    }
+
+    // Graph analysis summary
+    const analysis = SmartBoard.Graphing.analyzePage(page, selectedObjectId);
+    if (dom.graphAnalysisResults) {
+      const lines = [];
+      if (analysis.selectedPoint) {
+        lines.push(`Selected: ${analysis.selectedPoint.label} (${analysis.selectedPoint.mx}, ${analysis.selectedPoint.my})`);
+      }
+      if (analysis.intercepts) {
+        const xi = analysis.intercepts.xIntercepts.length > 0 ? analysis.intercepts.xIntercepts.map((x) => `(${x}, 0)`).join(', ') : 'None';
+        const yi = analysis.intercepts.yIntercept !== null ? `(0, ${analysis.intercepts.yIntercept})` : 'None';
+        const slopePart = analysis.intercepts.slope !== null ? ` · Slope m=${analysis.intercepts.slope}` : '';
+        lines.push(`${analysis.intercepts.equation}: X-int ${xi} · Y-int ${yi}${slopePart}`);
+      }
+      if (analysis.twoPoint) {
+        const tp = analysis.twoPoint;
+        const sl = tp.slope !== null ? tp.slope : 'Undef';
+        lines.push(`2-Pt: Slope=${sl} · Dist=${tp.distance} · Mid=(${tp.midpoint.mx}, ${tp.midpoint.my})`);
+      }
+      if (analysis.intersections.length > 0) {
+        lines.push(`Intersections: ${analysis.intersections.map((it) => `(${it.mx}, ${it.my})`).join(', ')}`);
+      }
+      dom.graphAnalysisResults.innerHTML = '';
+      if (lines.length === 0) {
+        dom.graphAnalysisResults.textContent = 'Place a plane, plot points or graphs to inspect intercepts, slope, distance, midpoint & intersections.';
+      } else {
+        for (const l of lines) {
+          const d = document.createElement('div');
+          d.textContent = l;
+          dom.graphAnalysisResults.appendChild(d);
+        }
+      }
+    }
+
+    // Contextual Quick Graph Controls for selected graph object
+    const selObj = selectedObjectId ? (page.objects || []).find((o) => o.id === selectedObjectId) : null;
+    const isSelGraph = selObj && selObj.type === 'graph';
+    if (dom.quickGraphControls) {
+      dom.quickGraphControls.classList.toggle('hidden', !isSelGraph);
+      if (isSelGraph) {
+        const isPt = selObj.kind === 'plot-point';
+        const isEq = selObj.kind === 'line-graph' || selObj.kind === 'function-graph';
+        dom.quickGraphName.textContent = selObj.kind === 'plane'
+          ? 'Plane'
+          : isPt
+            ? `${selObj.label || 'P'}(${selObj.mx}, ${selObj.my})`
+            : selObj.equation;
+        dom.quickGraphEq.classList.toggle('hidden', !isEq);
+        dom.quickGraphPtWrap.classList.toggle('hidden', !isPt);
+        dom.btnGraphQuickApply.classList.toggle('hidden', !isPt && !isEq);
+        dom.btnGraphQuickVis.textContent = selObj.visible === false ? 'Show' : 'Hide';
+        if (isEq) dom.quickGraphEq.value = selObj.equation || '';
+        if (isPt) {
+          dom.quickGraphPtX.value = selObj.mx;
+          dom.quickGraphPtY.value = selObj.my;
+        }
+      }
+    }
+  }
+
   function syncSelectionUI() {
     const page = getActivePage();
-    const obj = page && selectedObjectId ? page.objects.find((o) => o.id === selectedObjectId) : null;
-    if (!obj) {
-      selectedObjectId = null;
+    const selMode = prefs.selectionMode === 'lasso' ? 'lasso' : 'rectangle';
+    const hasClipboard = clipboardObjects.length > 0;
+
+    if (dom.quickSelectModeControls) {
+      dom.quickSelectModeControls.classList.toggle('hidden', prefs.tool !== 'select');
+      dom.quickSelectModeControls.querySelectorAll('.sel-mode-btn').forEach((btn) => {
+        const match = btn.dataset.selMode === selMode;
+        btn.classList.toggle('active', match);
+        btn.setAttribute('aria-pressed', String(match));
+      });
+      if (dom.btnSelPasteQuick) {
+        dom.btnSelPasteQuick.classList.toggle('hidden', !hasClipboard || selectedIds.length > 0);
+      }
+    }
+
+    const selObjs = getSelectedObjects(page);
+    if (selObjs.length !== selectedIds.length) {
+      selectedIds = selObjs.map((o) => o.id);
+    }
+    selectedObjectId = selObjs.length === 1 ? selObjs[0].id : null;
+
+    if (selObjs.length === 0) {
       dom.quickSelectionActions.classList.add('hidden');
       dom.btnEditSelectedText.classList.add('hidden');
       if (dom.btnDockDelete) dom.btnDockDelete.disabled = true;
+      syncGeometryUI();
+      syncGeom3DUI();
+      syncGraphingUI();
       return;
     }
+
+    const allGroupedSame = selObjs.length >= 2 && selObjs.every((o) => o.groupId && o.groupId === selObjs[0].groupId);
+    const anyGrouped = selObjs.some((o) => Boolean(o.groupId));
+
     dom.quickSelectionActions.classList.remove('hidden');
-    dom.btnEditSelectedText.classList.toggle('hidden', obj.type !== 'text');
+    if (dom.selCountChip) {
+      dom.selCountChip.textContent = allGroupedSame
+        ? `Group (${selObjs.length})`
+        : `${selObjs.length} selected`;
+    }
+    dom.btnEditSelectedText.classList.toggle('hidden', !(selObjs.length === 1 && selObjs[0].type === 'text'));
+    if (dom.btnSelPaste) dom.btnSelPaste.classList.toggle('hidden', !hasClipboard);
+    if (dom.btnSelGroup) dom.btnSelGroup.classList.toggle('hidden', !(selObjs.length >= 2 && !allGroupedSame));
+    if (dom.btnSelUngroup) dom.btnSelUngroup.classList.toggle('hidden', !anyGrouped);
     if (dom.btnDockDelete) dom.btnDockDelete.disabled = false;
     syncGeometryUI();
+    syncGeom3DUI();
+    syncGraphingUI();
   }
 
   /* ------------------------------------------------------------------------
@@ -704,6 +1265,11 @@
         prefs.adaptiveInk = item.adaptive;
         if (prefs.tool === 'eraser') {
           selectTool('pen');
+        }
+        const page = getActivePage();
+        const sel = page && selectedObjectId ? page.objects.find((o) => o.id === selectedObjectId) : null;
+        if (sel && (sel.type === 'graph' || sel.type === 'geometry' || sel.type === 'geometry3d') && sel.kind !== 'plane') {
+          updateObject({ ...sel, color: item.color, adaptiveInk: item.adaptive });
         }
         SmartBoard.Storage.savePrefs(prefs);
         syncStyleUI();
@@ -862,6 +1428,7 @@
     const target = board.pages.find((p) => p.id === pageId);
     if (!target) return;
     board.activePageId = target.id;
+    selectedIds = [];
     selectedObjectId = null;
     SmartBoard.Canvas.markInkDirty();
     syncModeAndBackgroundUI();
@@ -1173,6 +1740,7 @@
       SmartBoard.TextTools.commitEditor();
     }
     if (toolName !== 'select') {
+      selectedIds = [];
       selectedObjectId = null;
     }
     prefs.tool = toolName;
@@ -1221,6 +1789,11 @@
     }
     const num = Math.max(1, Math.min(48, Number(val) || 4));
     prefs.size = num;
+    const page = getActivePage();
+    const sel = page && selectedObjectId ? page.objects.find((o) => o.id === selectedObjectId) : null;
+    if (sel && (sel.type === 'graph' || sel.type === 'geometry' || sel.type === 'geometry3d') && sel.kind !== 'plane') {
+      updateObject({ ...sel, size: num });
+    }
     SmartBoard.Storage.savePrefs(prefs);
     syncStyleUI();
     SmartBoard.Canvas.requestRender();
@@ -1309,10 +1882,8 @@
       return;
     }
     SmartBoard.Canvas.cancelActiveGesture();
-    if (selectedObjectId) {
-      selectedObjectId = null;
-      syncSelectionUI();
-      SmartBoard.Canvas.requestRender();
+    if (selectedIds.length > 0 || selectedObjectId) {
+      setSelectedIds([]);
       return;
     }
     if (prefs.tool !== 'select') {
@@ -1357,6 +1928,8 @@
     // Geometry Instruments Popover & Quick Contextual Controls
     if (dom.btnToolInstruments && dom.popoverInstruments) {
       dom.btnToolInstruments.addEventListener('click', () => {
+        syncGraphingUI();
+        if (SmartBoard.EquationEditor) SmartBoard.EquationEditor.syncWithSelection();
         togglePopover(dom.popoverInstruments, dom.btnToolInstruments);
       });
       dom.popoverInstruments.querySelectorAll('.inst-option-btn').forEach((btn) => {
@@ -1373,6 +1946,14 @@
           prefs.geometryKind = btn.dataset.geomTool;
           closePopovers();
           selectTool('geometry');
+        });
+      });
+      dom.popoverInstruments.querySelectorAll('.geom3d-option-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          prefs.solid3dKind = btn.dataset.geom3dTool;
+          selectedObjectId = null;
+          closePopovers();
+          selectTool('geometry3d');
         });
       });
     }
@@ -1489,6 +2070,102 @@
         }
       });
     }
+    if (dom.btn3DApply) {
+      dom.btn3DApply.addEventListener('click', () => {
+        if (!SmartBoard.Geometry3D) return;
+        const page = getActivePage();
+        const sel = page && selectedObjectId ? page.objects.find((o) => o.id === selectedObjectId) : null;
+        const d1 = Number(dom.q3dD1?.value);
+        const d2 = Number(dom.q3dD2?.value);
+        const d3 = Number(dom.q3dD3?.value);
+        const label = dom.q3dLabel ? dom.q3dLabel.value.trim() : '';
+        if (sel && sel.type === 'geometry3d') {
+          const updated = applySolidDimValues({ ...sel, label }, d1, d2, d3);
+          updated.bbox = SmartBoard.Geometry3D.computeBBox(updated);
+          updateObject(updated);
+        } else {
+          const vp = SmartBoard.Canvas.getViewportSize();
+          const center = SmartBoard.Canvas.screenToWorld(vp.width * 0.5, vp.height * 0.5, page.camera);
+          const created = SmartBoard.Geometry3D.createDefaultSolid(prefs.solid3dKind || 'cube', center, {
+            dims: { d1, d2, d3 },
+            label,
+            color: SmartBoard.Canvas.resolveInkColor(prefs.color, prefs.adaptiveInk, page.mode),
+            adaptiveInk: prefs.adaptiveInk,
+            fillColor: prefs.fillColor || '#38bdf8',
+            adaptiveFill: false,
+            fillMode: prefs.fillMode || 'tinted',
+            size: prefs.size || 3,
+            opacity: prefs.opacity ?? 1,
+            showLabels: prefs.geomLabels !== false,
+            showHiddenEdges: prefs.solid3dHiddenEdges !== false,
+            strokeStyle: prefs.solid3dStrokeStyle || 'solid'
+          });
+          commitObject(created);
+          setSelectedIds([created.id]);
+        }
+      });
+    }
+    if (dom.q3dLabel) {
+      dom.q3dLabel.addEventListener('input', (e) => {
+        const val = e.target.value;
+        prefs.solid3dLabel = val;
+        const page = getActivePage();
+        const sel = page && selectedObjectId ? page.objects.find((o) => o.id === selectedObjectId) : null;
+        if (sel && sel.type === 'geometry3d') {
+          updateObject({ ...sel, label: val });
+        }
+      });
+    }
+    if (dom.btn3DRotate) {
+      dom.btn3DRotate.addEventListener('click', () => {
+        const page = getActivePage();
+        const sel = page && selectedObjectId ? page.objects.find((o) => o.id === selectedObjectId) : null;
+        if (sel && sel.type === 'geometry3d' && SmartBoard.Geometry3D) {
+          const updated = { ...sel, rotation: (sel.rotation || 0) + Math.PI / 12 };
+          updated.bbox = SmartBoard.Geometry3D.computeBBox(updated);
+          updateObject(updated);
+        }
+      });
+    }
+    if (dom.btn3DLabels) {
+      dom.btn3DLabels.addEventListener('click', () => {
+        const page = getActivePage();
+        const sel = page && selectedObjectId ? page.objects.find((o) => o.id === selectedObjectId) : null;
+        if (sel && sel.type === 'geometry3d') {
+          updateObject({ ...sel, showLabels: sel.showLabels === false });
+        } else {
+          prefs.geomLabels = prefs.geomLabels === false;
+          SmartBoard.Storage.savePrefs(prefs);
+          syncGeom3DUI();
+        }
+      });
+    }
+    if (dom.btn3DHiddenEdges) {
+      dom.btn3DHiddenEdges.addEventListener('click', () => {
+        const page = getActivePage();
+        const sel = page && selectedObjectId ? page.objects.find((o) => o.id === selectedObjectId) : null;
+        if (sel && sel.type === 'geometry3d') {
+          updateObject({ ...sel, showHiddenEdges: sel.showHiddenEdges === false });
+        } else {
+          prefs.solid3dHiddenEdges = prefs.solid3dHiddenEdges === false;
+          SmartBoard.Storage.savePrefs(prefs);
+          syncGeom3DUI();
+        }
+      });
+    }
+    if (dom.q3dStrokeStyle) {
+      dom.q3dStrokeStyle.addEventListener('change', (e) => {
+        const style = e.target.value || 'solid';
+        prefs.solid3dStrokeStyle = style;
+        SmartBoard.Storage.savePrefs(prefs);
+        const page = getActivePage();
+        const sel = page && selectedObjectId ? page.objects.find((o) => o.id === selectedObjectId) : null;
+        if (sel && sel.type === 'geometry3d') {
+          updateObject({ ...sel, strokeStyle: style });
+        }
+        syncGeom3DUI();
+      });
+    }
     if (dom.quickInstSlider) {
       dom.quickInstSlider.addEventListener('input', (e) => {
         if (SmartBoard.Instruments) {
@@ -1535,6 +2212,189 @@
       });
     }
 
+    // Phase 3: Graphing & Coordinate Geometry UI Controls
+    if (dom.btnGraphPlacePlane) {
+      dom.btnGraphPlacePlane.addEventListener('click', () => {
+        const page = getActivePage();
+        const vp = SmartBoard.Canvas.getViewportSize();
+        const center = SmartBoard.Canvas.screenToWorld(vp.width * 0.5, vp.height * 0.5, page.camera);
+        const existing = SmartBoard.Graphing.findActivePlane(page);
+        if (existing) {
+          const updated = { ...existing, ...readGridSettingsFromUI(), cx: center.x, cy: center.y, visible: true };
+          updated.bbox = SmartBoard.Graphing.computeBBox(updated);
+          updateObject(updated);
+          SmartBoard.Graphing.refreshLinkedBBoxes(page);
+        } else {
+          const plane = SmartBoard.Graphing.createPlane(center, readGridSettingsFromUI());
+          commitObject(plane);
+        }
+        syncGraphingUI();
+        closePopovers();
+      });
+    }
+    if (dom.btnGraphTogglePlane) {
+      dom.btnGraphTogglePlane.addEventListener('click', () => {
+        const page = getActivePage();
+        const existing = SmartBoard.Graphing.findActivePlane(page);
+        if (existing) {
+          updateObject({ ...existing, visible: existing.visible === false });
+          syncGraphingUI();
+        }
+      });
+    }
+    if (dom.btnGridApplySettings) {
+      dom.btnGridApplySettings.addEventListener('click', () => {
+        const page = getActivePage();
+        const existing = SmartBoard.Graphing.findActivePlane(page);
+        if (existing) {
+          const updated = { ...existing, ...readGridSettingsFromUI() };
+          updated.bbox = SmartBoard.Graphing.computeBBox(updated);
+          updateObject(updated);
+          SmartBoard.Graphing.refreshLinkedBBoxes(page);
+          syncGraphingUI();
+        } else {
+          dom.btnGraphPlacePlane.click();
+        }
+      });
+    }
+    if (dom.chkGridSnap) {
+      dom.chkGridSnap.addEventListener('change', () => {
+        const page = getActivePage();
+        const existing = SmartBoard.Graphing.findActivePlane(page);
+        if (existing) {
+          updateObject({ ...existing, snapToGrid: dom.chkGridSnap.checked });
+          syncGraphingUI();
+        }
+      });
+    }
+    if (dom.btnPlotPoint) {
+      dom.btnPlotPoint.addEventListener('click', () => {
+        const page = getActivePage();
+        const { pCtx, autoCreatedPlane } = ensurePlaneContext(page);
+        const mx = Number(dom.plotPtX.value);
+        const my = Number(dom.plotPtY.value);
+        const cfg = {
+          label: dom.plotPtLabel.value || 'P',
+          color: SmartBoard.Canvas.resolveInkColor(prefs.color, prefs.adaptiveInk, page.mode),
+          adaptiveInk: prefs.adaptiveInk,
+          size: Math.max(4, prefs.size || 5),
+          opacity: prefs.opacity ?? 1
+        };
+        const pt = SmartBoard.Graphing.createPlotPoint(mx, my, pCtx, cfg);
+        commitGraphItem(pt, autoCreatedPlane);
+        closePopovers();
+      });
+    }
+    if (dom.btnPlotPointTool) {
+      dom.btnPlotPointTool.addEventListener('click', () => {
+        closePopovers();
+        selectTool('plot-point');
+        syncGraphingUI();
+      });
+    }
+    if (dom.lineEqInput) {
+      dom.lineEqInput.addEventListener('input', () => syncGraphingUI());
+    }
+    document.querySelectorAll('[data-line-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (dom.lineEqInput) dom.lineEqInput.value = btn.dataset.linePreset;
+        syncGraphingUI();
+      });
+    });
+    if (dom.btnPlotLine) {
+      dom.btnPlotLine.addEventListener('click', () => {
+        const page = getActivePage();
+        const { pCtx, autoCreatedPlane } = ensurePlaneContext(page);
+        const res = SmartBoard.Graphing.createLineGraph(dom.lineEqInput.value, pCtx, {
+          color: prefs.adaptiveInk ? '#fbbf24' : prefs.color,
+          adaptiveInk: false,
+          size: Math.max(2.5, prefs.size || 3.5),
+          opacity: prefs.opacity ?? 1
+        });
+        if (res.error) {
+          showToast(res.error);
+          return;
+        }
+        commitGraphItem(res.object, autoCreatedPlane);
+        closePopovers();
+      });
+    }
+    document.querySelectorAll('.func-angle-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        prefs.funcAngleMode = btn.dataset.angleMode === 'deg' ? 'deg' : 'rad';
+        SmartBoard.Storage.savePrefs(prefs);
+        syncGraphingUI();
+      });
+    });
+    document.querySelectorAll('[data-func-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (dom.funcEqInput) dom.funcEqInput.value = btn.dataset.funcPreset;
+      });
+    });
+    if (dom.btnPlotFunc) {
+      dom.btnPlotFunc.addEventListener('click', () => {
+        const page = getActivePage();
+        const { pCtx, autoCreatedPlane } = ensurePlaneContext(page);
+        const xMinVal = dom.funcXmin?.value;
+        const xMaxVal = dom.funcXmax?.value;
+        const res = SmartBoard.Graphing.createFunctionGraph(dom.funcEqInput.value, pCtx, {
+          angleMode: prefs.funcAngleMode === 'deg' ? 'deg' : 'rad',
+          xMin: xMinVal,
+          xMax: xMaxVal,
+          customRange: Boolean((xMinVal !== '' && xMinVal !== undefined) || (xMaxVal !== '' && xMaxVal !== undefined)),
+          color: prefs.adaptiveInk ? '#34d399' : prefs.color,
+          adaptiveInk: false,
+          size: Math.max(2.5, prefs.size || 3.5),
+          opacity: prefs.opacity ?? 1
+        });
+        if (res.error) {
+          showToast(res.error);
+          return;
+        }
+        commitGraphItem(res.object, autoCreatedPlane);
+        closePopovers();
+      });
+    }
+    if (dom.btnRefreshAnalysis) {
+      dom.btnRefreshAnalysis.addEventListener('click', () => syncGraphingUI());
+    }
+    if (dom.btnGraphQuickApply) {
+      dom.btnGraphQuickApply.addEventListener('click', () => {
+        const page = getActivePage();
+        const sel = page && selectedObjectId ? page.objects.find((o) => o.id === selectedObjectId) : null;
+        if (!sel || sel.type !== 'graph') return;
+        const pCtx = SmartBoard.Graphing.getPlaneContext(sel, page);
+        if (sel.kind === 'plot-point') {
+          const updated = { ...sel, mx: Number(dom.quickGraphPtX.value), my: Number(dom.quickGraphPtY.value) };
+          updated.bbox = SmartBoard.Graphing.computeBBox(updated, page, pCtx);
+          updateObject(updated);
+        } else if (sel.kind === 'line-graph') {
+          const parsed = SmartBoard.Graphing.parseLinearEquation(dom.quickGraphEq.value);
+          if (!parsed.ok) { showToast(parsed.error); return; }
+          const updated = { ...sel, equation: dom.quickGraphEq.value.trim(), parsed };
+          updated.bbox = SmartBoard.Graphing.computeBBox(updated, page, pCtx);
+          updateObject(updated);
+        } else if (sel.kind === 'function-graph') {
+          const comp = SmartBoard.Graphing.compileFunctionExpr(dom.quickGraphEq.value, sel.angleMode);
+          if (!comp.ok) { showToast(comp.error); return; }
+          const updated = { ...sel, equation: dom.quickGraphEq.value.trim() };
+          updated.bbox = SmartBoard.Graphing.computeBBox(updated, page, pCtx);
+          updateObject(updated);
+        }
+        syncGraphingUI();
+      });
+    }
+    if (dom.btnGraphQuickVis) {
+      dom.btnGraphQuickVis.addEventListener('click', () => {
+        const page = getActivePage();
+        const sel = page && selectedObjectId ? page.objects.find((o) => o.id === selectedObjectId) : null;
+        if (sel && sel.type === 'graph') {
+          updateObject({ ...sel, visible: sel.visible === false });
+          syncGraphingUI();
+        }
+      });
+    }
+
     // Eraser controls (shared between Quick Bar and Popover)
     document.querySelectorAll('.eraser-mode-btn').forEach((btn) => {
       btn.addEventListener('click', () => setEraserMode(btn.dataset.eraserMode));
@@ -1567,7 +2427,7 @@
         SmartBoard.Storage.savePrefs(prefs);
         const page = getActivePage();
         const sel = page && selectedObjectId ? page.objects.find((o) => o.id === selectedObjectId) : null;
-        if (sel && sel.type === 'geometry') {
+        if (sel && (sel.type === 'geometry' || sel.type === 'geometry3d')) {
           updateObject({ ...sel, fillMode: prefs.fillMode });
         }
         syncToolUI();
@@ -1579,7 +2439,7 @@
       SmartBoard.Storage.savePrefs(prefs);
       const page = getActivePage();
       const sel = page && selectedObjectId ? page.objects.find((o) => o.id === selectedObjectId) : null;
-      if (sel && sel.type === 'geometry') {
+      if (sel && (sel.type === 'geometry' || sel.type === 'geometry3d')) {
         updateObject({ ...sel, fillColor: prefs.fillColor, adaptiveFill: false });
       }
     });
@@ -1590,6 +2450,11 @@
         prefs.color = e.target.value;
         prefs.adaptiveInk = false;
         if (prefs.tool === 'eraser') selectTool('pen');
+        const page = getActivePage();
+        const sel = page && selectedObjectId ? page.objects.find((o) => o.id === selectedObjectId) : null;
+        if (sel && (sel.type === 'graph' || sel.type === 'geometry' || sel.type === 'geometry3d') && sel.kind !== 'plane') {
+          updateObject({ ...sel, color: prefs.color, adaptiveInk: false });
+        }
         SmartBoard.Storage.savePrefs(prefs);
         syncStyleUI();
       });
@@ -1615,13 +2480,28 @@
     dom.btnUndo.addEventListener('click', undo);
     dom.btnRedo.addEventListener('click', redo);
 
-    // Selection actions (Delete Selected Elements)
+    // Selection actions & mode switcher
+    if (dom.quickSelectModeControls) {
+      dom.quickSelectModeControls.querySelectorAll('.sel-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setSelectionMode(btn.dataset.selMode));
+      });
+    }
+    if (dom.btnSelAll) dom.btnSelAll.addEventListener('click', selectAllCurrentPage);
+    if (dom.btnSelCopy) dom.btnSelCopy.addEventListener('click', copySelectedObjects);
+    if (dom.btnSelCut) dom.btnSelCut.addEventListener('click', cutSelectedObjects);
+    if (dom.btnSelPaste) dom.btnSelPaste.addEventListener('click', pasteClipboardObjects);
+    if (dom.btnSelPasteQuick) dom.btnSelPasteQuick.addEventListener('click', pasteClipboardObjects);
+    if (dom.btnSelDuplicate) dom.btnSelDuplicate.addEventListener('click', duplicateSelectedObjects);
+    if (dom.btnSelGroup) dom.btnSelGroup.addEventListener('click', groupSelectedObjects);
+    if (dom.btnSelUngroup) dom.btnSelUngroup.addEventListener('click', ungroupSelectedObjects);
+    if (dom.btnSelClear) dom.btnSelClear.addEventListener('click', () => setSelectedIds([]));
+
     dom.btnDeleteSelected.addEventListener('click', () => {
-      if (selectedObjectId) deleteObjectById(selectedObjectId);
+      if (selectedIds.length > 0) deleteSelectedObjects();
     });
     if (dom.btnDockDelete) {
       dom.btnDockDelete.addEventListener('click', () => {
-        if (selectedObjectId) deleteObjectById(selectedObjectId);
+        if (selectedIds.length > 0) deleteSelectedObjects();
       });
     }
     dom.btnEditSelectedText.addEventListener('click', () => {
@@ -1727,6 +2607,7 @@
           if (page && page.objects.length > 0) {
             pushUndoSnapshot();
             page.objects = [];
+            selectedIds = [];
             selectedObjectId = null;
             SmartBoard.Canvas.markInkDirty();
             syncSelectionUI();
@@ -1779,6 +2660,17 @@
       SmartBoard.Canvas.fitToScreen();
       scheduleAutoSave();
     });
+
+    // Independent Application UI Zoom controls
+    if (dom.btnUiZoomIn) {
+      dom.btnUiZoomIn.addEventListener('click', () => applyUiScale((prefs.uiScale ?? UI_ZOOM_DEFAULT) + UI_ZOOM_STEP));
+    }
+    if (dom.btnUiZoomOut) {
+      dom.btnUiZoomOut.addEventListener('click', () => applyUiScale((prefs.uiScale ?? UI_ZOOM_DEFAULT) - UI_ZOOM_STEP));
+    }
+    if (dom.uiZoomReadout) {
+      dom.uiZoomReadout.addEventListener('click', () => applyUiScale(UI_ZOOM_DEFAULT));
+    }
 
     // Backdrops & Modal Closes
     dom.popoverBackdrop.addEventListener('click', closePopovers);
@@ -1929,9 +2821,11 @@
       getEraserShape: () => (prefs.eraserShape === 'square' ? 'square' : 'circle'),
       getSelectedObjectId: () => selectedObjectId,
       setSelectedObjectId: (id) => {
-        selectedObjectId = id;
-        syncSelectionUI();
+        setSelectedIds(id ? [id] : []);
       },
+      getSelectedIds: () => selectedIds,
+      setSelectedIds,
+      getSelectionMode: () => (prefs.selectionMode === 'lasso' ? 'lasso' : 'rectangle'),
       getBrushConfig: (tool, mode) => ({
         color: SmartBoard.Canvas.resolveInkColor(prefs.color, prefs.adaptiveInk, mode),
         adaptiveInk: prefs.adaptiveInk,
@@ -1961,8 +2855,43 @@
         opacity: prefs.opacity ?? 1,
         showLabels: prefs.geomLabels !== false
       }),
+      getSolid3DConfig: (mode) => ({
+        kind: prefs.solid3dKind || 'cube',
+        label: prefs.solid3dLabel || '',
+        color: SmartBoard.Canvas.resolveInkColor(prefs.color, prefs.adaptiveInk, mode),
+        adaptiveInk: prefs.adaptiveInk,
+        fillColor: prefs.fillColor || '#38bdf8',
+        adaptiveFill: false,
+        fillMode: prefs.fillMode || 'tinted',
+        size: prefs.size || 3,
+        opacity: prefs.opacity ?? 1,
+        showLabels: prefs.geomLabels !== false,
+        showHiddenEdges: prefs.solid3dHiddenEdges !== false,
+        strokeStyle: prefs.solid3dStrokeStyle || 'solid'
+      }),
+      placePlotPointAt: (wx, wy) => {
+        const page = getActivePage();
+        const { pCtx, autoCreatedPlane } = ensurePlaneContext(page);
+        let { mx, my } = SmartBoard.Graphing.worldToMath(wx, wy, pCtx);
+        if (pCtx.snapToGrid) {
+          ({ mx, my } = SmartBoard.Graphing.snapMathCoords(mx, my, pCtx));
+        } else {
+          mx = Number(mx.toFixed(2));
+          my = Number(my.toFixed(2));
+        }
+        const pt = SmartBoard.Graphing.createPlotPoint(mx, my, pCtx, {
+          label: dom.plotPtLabel?.value || 'P',
+          color: SmartBoard.Canvas.resolveInkColor(prefs.color, prefs.adaptiveInk, page.mode),
+          adaptiveInk: prefs.adaptiveInk,
+          size: Math.max(4, prefs.size || 5),
+          opacity: prefs.opacity ?? 1
+        });
+        commitGraphItem(pt, autoCreatedPlane);
+      },
       onSelectionMutated: () => {
         syncGeometryUI();
+        syncGeom3DUI();
+        syncGraphingUI();
       },
       commitObject,
       pushUndoSnapshot,
@@ -1998,8 +2927,7 @@
       updateObject,
       deleteObjectById,
       setSelectedObjectId: (id) => {
-        selectedObjectId = id;
-        syncSelectionUI();
+        setSelectedIds(id ? [id] : []);
       },
       updateTextPrefs: (tp) => {
         prefs.fontSize = tp.fontSize;
@@ -2008,6 +2936,21 @@
         SmartBoard.Storage.savePrefs(prefs);
       }
     });
+
+    // Init Equation Editor & Symbol Palette
+    if (SmartBoard.EquationEditor) {
+      SmartBoard.EquationEditor.init({
+        getPage: getActivePage,
+        getPrefs: () => prefs,
+        getSelectedObjectId: () => selectedObjectId,
+        setSelectedObjectId: (id) => {
+          setSelectedIds(id ? [id] : []);
+        },
+        commitObject,
+        updateObject,
+        closePopovers
+      });
+    }
 
     // Init Keyboard Shortcuts
     SmartBoard.Shortcuts.init({
@@ -2021,20 +2964,27 @@
           togglePopover(dom.popoverInstruments, dom.btnToolInstruments);
         }
       },
-      hasSelection: () => Boolean(selectedObjectId),
-      deleteSelected: () => {
-        if (selectedObjectId) deleteObjectById(selectedObjectId);
-      },
+      hasSelection: () => selectedIds.length > 0,
+      deleteSelected: deleteSelectedObjects,
+      selectAll: selectAllCurrentPage,
+      copySelected: copySelectedObjects,
+      cutSelected: cutSelectedObjects,
+      pasteClipboard: pasteClipboardObjects,
+      duplicateSelected: duplicateSelectedObjects,
       handleEscape,
       zoomIn: () => SmartBoard.Canvas.zoomBy(1.2),
       zoomOut: () => SmartBoard.Canvas.zoomBy(1 / 1.2),
       resetZoom: () => {
         SmartBoard.Canvas.resetZoom();
         scheduleAutoSave();
-      }
+      },
+      uiZoomIn: () => applyUiScale((prefs.uiScale ?? UI_ZOOM_DEFAULT) + UI_ZOOM_STEP),
+      uiZoomOut: () => applyUiScale((prefs.uiScale ?? UI_ZOOM_DEFAULT) - UI_ZOOM_STEP),
+      resetUiZoom: () => applyUiScale(UI_ZOOM_DEFAULT)
     });
 
     bindEvents();
+    applyUiScale(prefs.uiScale ?? UI_ZOOM_DEFAULT, { save: false });
     initPwa();
     syncModeAndBackgroundUI();
     syncPageNavUI();
@@ -2050,8 +3000,13 @@
       board,
       activePage: getActivePage(),
       prefs,
+      uiScale: clampUiScale(prefs?.uiScale ?? UI_ZOOM_DEFAULT),
       selectedObjectId,
+      selectedIds: selectedIds.slice(),
+      selectionMode: prefs.selectionMode === 'lasso' ? 'lasso' : 'rectangle',
+      clipboardCount: clipboardObjects.length,
       instruments: SmartBoard.Instruments ? SmartBoard.Instruments.getUIState() : null,
+      graphAnalysis: SmartBoard.Graphing ? SmartBoard.Graphing.analyzePage(getActivePage(), selectedObjectId) : null,
       isDirty,
       swRegistered
     });
