@@ -177,7 +177,26 @@
     }
 
     if (obj.type === 'text') {
-      if (obj.bbox) filledRects.push(obj.bbox);
+      if (obj.bbox) {
+        if (obj.rotation && obj.textWidth && obj.textHeight) {
+          const cx = obj.x + obj.textWidth * 0.5;
+          const cy = obj.y + obj.textHeight * 0.5;
+          const x1 = obj.x, y1 = obj.y, x2 = obj.x + obj.textWidth, y2 = obj.y + obj.textHeight;
+          polylines.push({
+            pts: [
+              rotatePoint(x1, y1, cx, cy, obj.rotation),
+              rotatePoint(x2, y1, cx, cy, obj.rotation),
+              rotatePoint(x2, y2, cx, cy, obj.rotation),
+              rotatePoint(x1, y2, cx, cy, obj.rotation)
+            ],
+            closed: true,
+            filled: true,
+            halfWidth: 2
+          });
+        } else {
+          filledRects.push(obj.bbox);
+        }
+      }
       return { polylines, points, circles, filledRects };
     }
 
@@ -185,6 +204,8 @@
       const filled = Boolean(obj.fillMode && obj.fillMode !== 'none');
       const hw = Math.max(2, (obj.size || 4) * 0.55);
       const k = obj.shape;
+      const rot = obj.rotation || 0;
+      const rotList = (arr, rcx, rcy) => (rot ? arr.map((p) => rotatePoint(p.x, p.y, rcx, rcy, rot)) : arr);
       if (k === 'line' || k === 'arrow') {
         polylines.push({
           pts: [{ x: obj.x1, y: obj.y1 }, { x: obj.x2, y: obj.y2 }],
@@ -198,8 +219,10 @@
         }
       } else if (k === 'triangle') {
         const mx = (obj.x1 + obj.x2) * 0.5;
+        const rcx = (obj.x1 + obj.x2) * 0.5;
+        const rcy = (obj.y1 + obj.y2) * 0.5;
         polylines.push({
-          pts: [{ x: mx, y: obj.y1 }, { x: obj.x2, y: obj.y2 }, { x: obj.x1, y: obj.y2 }],
+          pts: rotList([{ x: mx, y: obj.y1 }, { x: obj.x2, y: obj.y2 }, { x: obj.x1, y: obj.y2 }], rcx, rcy),
           closed: true,
           filled,
           halfWidth: hw
@@ -209,8 +232,10 @@
         const maxX = Math.max(obj.x1, obj.x2);
         const minY = Math.min(obj.y1, obj.y2);
         const maxY = Math.max(obj.y1, obj.y2);
+        const rcx = (minX + maxX) * 0.5;
+        const rcy = (minY + maxY) * 0.5;
         polylines.push({
-          pts: [{ x: minX, y: minY }, { x: maxX, y: minY }, { x: maxX, y: maxY }, { x: minX, y: maxY }],
+          pts: rotList([{ x: minX, y: minY }, { x: maxX, y: minY }, { x: maxX, y: maxY }, { x: minX, y: maxY }], rcx, rcy),
           closed: true,
           filled: filled || k === 'filled-rect',
           halfWidth: hw
@@ -225,7 +250,7 @@
         const cy = (obj.y1 + obj.y2) * 0.5;
         const rx = Math.abs(obj.x2 - obj.x1) * 0.5;
         const ry = Math.abs(obj.y2 - obj.y1) * 0.5;
-        polylines.push({ pts: sampleCirclePts(cx, cy, rx, 32, 0, ry), closed: true, filled, halfWidth: hw });
+        polylines.push({ pts: sampleCirclePts(cx, cy, rx, 32, rot, ry), closed: true, filled, halfWidth: hw });
       } else if (k === 'arc') {
         const pts = sampleArcPts(obj.cx, obj.cy, obj.r, obj.startAngle || 0, obj.endAngle || Math.PI, Boolean(obj.anticlockwise));
         polylines.push({ pts, closed: false, filled: false, halfWidth: hw });
@@ -704,6 +729,194 @@
     return origObj;
   }
 
+  function rotatePoint(px, py, cx, cy, angle) {
+    if (!angle) return { x: px, y: py };
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    const dx = px - cx;
+    const dy = py - cy;
+    return { x: cx + dx * c - dy * s, y: cy + dx * s + dy * c };
+  }
+
+  function getRotateHandlePos(bbox, zoom = 1) {
+    if (!bbox) return null;
+    const inv = 1 / Math.max(0.25, zoom);
+    const pad = 6 * inv;
+    const hx = (bbox.minX + bbox.maxX) * 0.5;
+    const stemY = bbox.minY - pad;
+    const hy = stemY - 26 * inv;
+    return {
+      x: hx,
+      y: hy,
+      stemY,
+      cx: hx,
+      cy: (bbox.minY + bbox.maxY) * 0.5
+    };
+  }
+
+  function hitTestRotateHandle(bbox, wx, wy, zoom = 1) {
+    const h = getRotateHandlePos(bbox, zoom);
+    if (!h) return false;
+    const tol = 20 / Math.max(0.25, zoom);
+    return Math.hypot(wx - h.x, wy - h.y) <= tol;
+  }
+
+  function renderRotateHandle(ctx, bbox, zoom = 1) {
+    const h = getRotateHandlePos(bbox, zoom);
+    if (!h) return;
+    const inv = 1 / Math.max(0.25, zoom);
+    const r = 8.5 * inv;
+
+    ctx.save();
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 1.6 * inv;
+    ctx.beginPath();
+    ctx.moveTo(h.x, h.stemY);
+    ctx.lineTo(h.x, h.y);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = '#fbbf24';
+    ctx.fill();
+    ctx.lineWidth = 1.8 * inv;
+    ctx.strokeStyle = '#0f172a';
+    ctx.stroke();
+
+    // Subtle circular rotation arrow inside knob
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, r * 0.52, -Math.PI * 0.8, Math.PI * 0.55);
+    ctx.lineWidth = 1.5 * inv;
+    ctx.strokeStyle = '#0f172a';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  let textMeasureCtx = null;
+  function getTextMeasureCtx() {
+    if (!textMeasureCtx && typeof document !== 'undefined') {
+      textMeasureCtx = document.createElement('canvas').getContext('2d');
+    }
+    return textMeasureCtx;
+  }
+
+  function rotateObject(origObj, pivotX, pivotY, deltaAngle, page) {
+    if (!origObj || !deltaAngle) return origObj;
+    const rotPt = (p) => rotatePoint(p.x, p.y, pivotX, pivotY, deltaAngle);
+
+    if (origObj.type === 'stroke') {
+      const next = {
+        ...origObj,
+        points: (origObj.points || []).map((p) => {
+          const rp = rotPt(p);
+          return { x: rp.x, y: rp.y, p: p.p };
+        })
+      };
+      next.bbox = SmartBoard.DrawingTools.computeBBox(next);
+      return next;
+    }
+
+    if (origObj.type === 'shape') {
+      const k = origObj.shape;
+      if ((k === 'freehand-shape' || k === 'polygon') && Array.isArray(origObj.points)) {
+        const next = { ...origObj, points: origObj.points.map(rotPt) };
+        next.bbox = SmartBoard.Shapes.computeBBox(next);
+        return next;
+      }
+      if (k === 'line' || k === 'arrow') {
+        const p1 = rotPt({ x: origObj.x1, y: origObj.y1 });
+        const p2 = rotPt({ x: origObj.x2, y: origObj.y2 });
+        const next = { ...origObj, x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y };
+        next.bbox = SmartBoard.Shapes.computeBBox(next);
+        return next;
+      }
+      if (k === 'arc') {
+        const nc = rotPt({ x: origObj.cx, y: origObj.cy });
+        const next = {
+          ...origObj,
+          cx: nc.x,
+          cy: nc.y,
+          startAngle: (origObj.startAngle || 0) + deltaAngle,
+          endAngle: (origObj.endAngle || 0) + deltaAngle
+        };
+        next.bbox = SmartBoard.Shapes.computeBBox(next);
+        return next;
+      }
+      const ocx = (origObj.x1 + origObj.x2) * 0.5;
+      const ocy = (origObj.y1 + origObj.y2) * 0.5;
+      const nc = rotPt({ x: ocx, y: ocy });
+      const dx = nc.x - ocx;
+      const dy = nc.y - ocy;
+      const next = {
+        ...origObj,
+        x1: origObj.x1 + dx,
+        y1: origObj.y1 + dy,
+        x2: origObj.x2 + dx,
+        y2: origObj.y2 + dy,
+        rotation: (origObj.rotation || 0) + deltaAngle
+      };
+      next.bbox = SmartBoard.Shapes.computeBBox(next);
+      return next;
+    }
+
+    if (origObj.type === 'text' && SmartBoard.TextTools) {
+      const mCtx = getTextMeasureCtx();
+      const size = mCtx && SmartBoard.TextTools.measureTextBlock
+        ? SmartBoard.TextTools.measureTextBlock(mCtx, origObj)
+        : { width: origObj.textWidth || (origObj.bbox ? origObj.bbox.maxX - origObj.bbox.minX : 60), height: origObj.textHeight || (origObj.bbox ? origObj.bbox.maxY - origObj.bbox.minY : 32) };
+      const ocx = origObj.x + size.width * 0.5;
+      const ocy = origObj.y + size.height * 0.5;
+      const nc = rotPt({ x: ocx, y: ocy });
+      const next = {
+        ...origObj,
+        x: origObj.x + (nc.x - ocx),
+        y: origObj.y + (nc.y - ocy),
+        textWidth: size.width,
+        textHeight: size.height,
+        rotation: (origObj.rotation || 0) + deltaAngle
+      };
+      if (mCtx) next.bbox = SmartBoard.TextTools.computeBBox(mCtx, next);
+      return next;
+    }
+
+    if (origObj.type === 'geometry' && SmartBoard.Geometry) {
+      const next = { ...origObj };
+      if (origObj.p) next.p = rotPt(origObj.p);
+      if (origObj.p1) next.p1 = rotPt(origObj.p1);
+      if (origObj.p2) next.p2 = rotPt(origObj.p2);
+      if (origObj.v) next.v = rotPt(origObj.v);
+      if (origObj.a) next.a = rotPt(origObj.a);
+      if (origObj.b) next.b = rotPt(origObj.b);
+      if (origObj.cx !== undefined && origObj.cy !== undefined) {
+        const nc = rotPt({ x: origObj.cx, y: origObj.cy });
+        next.cx = nc.x;
+        next.cy = nc.y;
+      }
+      if (Array.isArray(origObj.pts)) next.pts = origObj.pts.map(rotPt);
+      if (origObj.rotation !== undefined || origObj.cx !== undefined) {
+        next.rotation = (origObj.rotation || 0) + deltaAngle;
+      }
+      next.bbox = SmartBoard.Geometry.computeBBox(next);
+      return next;
+    }
+
+    if (origObj.type === 'geometry3d' && SmartBoard.Geometry3D) {
+      const nc = rotPt({ x: origObj.cx, y: origObj.cy });
+      const next = { ...origObj, cx: nc.x, cy: nc.y, rotation: (origObj.rotation || 0) + deltaAngle };
+      next.bbox = SmartBoard.Geometry3D.computeBBox(next);
+      return next;
+    }
+
+    if (origObj.type === 'media' && SmartBoard.Media) {
+      const nc = rotPt({ x: origObj.cx, y: origObj.cy });
+      const next = { ...origObj, cx: nc.x, cy: nc.y, rotation: (origObj.rotation || 0) + deltaAngle };
+      next.bbox = SmartBoard.Media.computeBBox(next);
+      return next;
+    }
+
+    return origObj;
+  }
+
   function renderMultiSelection(ctx, selectedObjs, zoom = 1) {
     const combo = computeCombinedBBox(selectedObjs);
     if (!combo) return;
@@ -738,6 +951,9 @@
     ctx.fillStyle = allGrouped ? '#a78bfa' : '#38bdf8';
     for (const [cx, cy] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) {
       ctx.fillRect(cx - hs / 2, cy - hs / 2, hs, hs);
+    }
+    if (!selectedObjs.every((o) => o.type === 'graph' && o.kind === 'plane')) {
+      renderRotateHandle(ctx, combo, zoom);
     }
     ctx.restore();
   }
@@ -791,6 +1007,11 @@
     cloneObjects,
     getMultiResizeHandleAt,
     scaleObjectInGroup,
+    rotatePoint,
+    getRotateHandlePos,
+    hitTestRotateHandle,
+    renderRotateHandle,
+    rotateObject,
     renderMultiSelection,
     renderMarquee
   };

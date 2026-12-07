@@ -52,6 +52,8 @@
   let pendingConfirmAction = null;
   let promptResolveCallback = null;
   let openPopoverId = null;
+  let lastPopoverOpenedAt = 0;
+  let backdropPointerDown = false;
   let deferredInstallPrompt = null;
   let swRegistered = false;
 
@@ -88,11 +90,13 @@
     dom.btnExitFsFloat = document.getElementById('btn-exit-fullscreen-float');
     dom.fsFloatingToolbar = document.getElementById('fullscreen-floating-toolbar');
     dom.btnFsColor = document.getElementById('btn-fs-color');
-    dom.fsColorInput = document.getElementById('fs-color-input');
     dom.fsColorSwatch = document.getElementById('fs-color-swatch');
     dom.btnFsEraser = document.getElementById('btn-fs-eraser');
     dom.fsEraserShapeBadge = document.getElementById('fs-eraser-shape-badge');
     dom.btnFsSelect = document.getElementById('btn-fs-select');
+    dom.btnFsUndo = document.getElementById('btn-fs-undo');
+    dom.btnFsRedo = document.getElementById('btn-fs-redo');
+    dom.btnCloseStylePopover = document.getElementById('btn-close-style-popover');
     dom.btnEditLayout = document.getElementById('btn-edit-layout');
     dom.btnBoards = document.getElementById('btn-boards');
 
@@ -213,6 +217,7 @@
     dom.btnSelCut = document.getElementById('btn-sel-cut');
     dom.btnSelPaste = document.getElementById('btn-sel-paste');
     dom.btnSelDuplicate = document.getElementById('btn-sel-duplicate');
+    dom.btnSelRotate = document.getElementById('btn-sel-rotate');
     dom.btnSelGroup = document.getElementById('btn-sel-group');
     dom.btnSelUngroup = document.getElementById('btn-sel-ungroup');
     dom.btnSelClear = document.getElementById('btn-sel-clear');
@@ -681,8 +686,12 @@
   function syncUndoRedoButtons() {
     const page = getActivePage();
     const hist = page ? getHistory(page.id) : { undoStack: [], redoStack: [] };
-    dom.btnUndo.disabled = hist.undoStack.length === 0;
-    dom.btnRedo.disabled = hist.redoStack.length === 0;
+    const canUndo = hist.undoStack.length > 0;
+    const canRedo = hist.redoStack.length > 0;
+    dom.btnUndo.disabled = !canUndo;
+    dom.btnRedo.disabled = !canRedo;
+    if (dom.btnFsUndo) dom.btnFsUndo.disabled = !canUndo;
+    if (dom.btnFsRedo) dom.btnFsRedo.disabled = !canRedo;
   }
 
   function syncModeAndBackgroundUI() {
@@ -819,6 +828,10 @@
       btn.classList.toggle('active', isMatch);
       btn.setAttribute('aria-pressed', String(isMatch));
     });
+    if (dom.btnFsColor) {
+      const isDrawingBrush = !['eraser', 'select', 'pan', 'text'].includes(tool);
+      dom.btnFsColor.classList.toggle('active', isDrawingBrush);
+    }
     if (dom.btnFsEraser) {
       dom.btnFsEraser.classList.toggle('active', tool === 'eraser');
       dom.btnFsEraser.setAttribute('aria-pressed', String(tool === 'eraser'));
@@ -1092,7 +1105,6 @@
 
     dom.quickCustomColor.value = resolvedColor;
     dom.popoverCustomColor.value = resolvedColor;
-    if (dom.fsColorInput) dom.fsColorInput.value = resolvedColor;
     if (dom.fsColorSwatch) dom.fsColorSwatch.style.background = resolvedColor;
     dom.shapeFillColor.value = prefs.fillColor || resolvedColor;
 
@@ -1658,6 +1670,22 @@
      Color Swatches Builder
      ------------------------------------------------------------------------ */
 
+  function applyInkColorChoice(color, adaptive) {
+    prefs.color = color;
+    prefs.adaptiveInk = Boolean(adaptive);
+    const page = getActivePage();
+    const sel = page && selectedObjectId ? page.objects.find((o) => o.id === selectedObjectId) : null;
+    const isRecolorableGeom = Boolean(sel && (sel.type === 'graph' || sel.type === 'geometry' || sel.type === 'geometry3d') && sel.kind !== 'plane');
+    if (isRecolorableGeom) {
+      updateObject({ ...sel, color: prefs.color, adaptiveInk: prefs.adaptiveInk });
+    }
+    if (prefs.tool === 'eraser' || (prefs.tool === 'select' && (!isRecolorableGeom || dom.appShell.classList.contains('zen-fullscreen')))) {
+      selectTool('pen');
+    }
+    SmartBoard.Storage.savePrefs(prefs);
+    syncStyleUI();
+  }
+
   function buildColorSwatches() {
     const quickSubset = PALETTE.slice(0, 8);
 
@@ -1671,18 +1699,10 @@
       btn.title = item.label;
       btn.setAttribute('aria-label', item.label);
       btn.addEventListener('click', () => {
-        prefs.color = item.color;
-        prefs.adaptiveInk = item.adaptive;
-        if (prefs.tool === 'eraser') {
-          selectTool('pen');
+        applyInkColorChoice(item.color, item.adaptive);
+        if (openPopoverId === 'popover-style' && dom.appShell.classList.contains('zen-fullscreen')) {
+          closePopovers();
         }
-        const page = getActivePage();
-        const sel = page && selectedObjectId ? page.objects.find((o) => o.id === selectedObjectId) : null;
-        if (sel && (sel.type === 'graph' || sel.type === 'geometry' || sel.type === 'geometry3d') && sel.kind !== 'plane') {
-          updateObject({ ...sel, color: item.color, adaptiveInk: item.adaptive });
-        }
-        SmartBoard.Storage.savePrefs(prefs);
-        syncStyleUI();
       });
       return btn;
     };
@@ -1750,7 +1770,7 @@
     [dom.popoverStyle, dom.popoverEraser, dom.popoverShapes, dom.popoverInstruments, dom.popoverBackgrounds, dom.popoverImport, dom.popoverExport].forEach((el) => {
       if (el) el.classList.add('hidden');
     });
-    [dom.btnStylePopover, dom.btnToolEraser, dom.btnToolShapes, dom.btnToolInstruments, dom.btnBackground, dom.btnImport, dom.btnExport].forEach((btn) => {
+    [dom.btnStylePopover, dom.btnFsColor, dom.btnToolEraser, dom.btnToolShapes, dom.btnToolInstruments, dom.btnBackground, dom.btnImport, dom.btnExport].forEach((btn) => {
       if (btn) btn.setAttribute('aria-expanded', 'false');
     });
   }
@@ -1762,13 +1782,17 @@
     if (isAlreadyOpen) return;
 
     openPopoverId = id;
+    lastPopoverOpenedAt = performance.now();
+    backdropPointerDown = false;
     dom.popoverBackdrop.classList.remove('hidden');
     popoverEl.classList.remove('hidden');
     if (anchorEl) anchorEl.setAttribute('aria-expanded', 'true');
 
-    // Smart viewport-safe positioning
+    // Smart viewport-safe positioning (use layout offsetWidth/offsetHeight so CSS scale animation doesn't skew edges)
     const anchorRect = anchorEl.getBoundingClientRect();
     const popRect = popoverEl.getBoundingClientRect();
+    const popW = Math.max(popoverEl.offsetWidth || 0, popRect.width);
+    const popH = Math.max(popoverEl.offsetHeight || 0, popRect.height);
     const vw = global.innerWidth;
     const vh = global.innerHeight;
     const margin = 8;
@@ -1776,18 +1800,23 @@
     let left = anchorRect.left;
     let top = anchorRect.bottom + 8;
 
-    // On mobile bottom dock or portrait bottom dock or side dock near bottom
+    // Right-side floating fullscreen toolbar: open cleanly to the LEFT of the toolbar container
     const isPortraitLayout = document.body.classList.contains('layout-portrait');
-    if (anchorRect.top > vh * 0.6) {
-      top = anchorRect.top - popRect.height - 8;
+    const fsToolbar = anchorEl.closest('#fullscreen-floating-toolbar');
+    if (fsToolbar) {
+      const tbRect = fsToolbar.getBoundingClientRect();
+      left = tbRect.left - popW - 10;
+      top = anchorRect.top + (anchorRect.height - popH) * 0.5;
+    } else if (anchorRect.top > vh * 0.6) {
+      top = anchorRect.top - popH - 8;
     } else if (anchorEl.closest('.tool-dock') && !isPortraitLayout) {
       left = anchorRect.right + 10;
       top = anchorRect.top;
     }
 
     // Clamp cleanly within viewport
-    left = Math.max(margin, Math.min(left, vw - popRect.width - margin));
-    top = Math.max(margin, Math.min(top, vh - popRect.height - margin));
+    left = Math.max(margin, Math.min(left, vw - popW - margin));
+    top = Math.max(margin, Math.min(top, vh - popH - margin));
 
     popoverEl.style.left = `${left}px`;
     popoverEl.style.top = `${top}px`;
@@ -2280,6 +2309,7 @@
 
   async function exitFullscreenMode() {
     const doc = document;
+    if (openPopoverId) closePopovers();
     dom.appShell.classList.remove('zen-fullscreen');
     wasNativeFullscreen = false;
     try {
@@ -2337,6 +2367,7 @@
       dom.fsFloatingToolbar.classList.toggle('hidden', !active);
     }
     syncToolUI();
+    syncUndoRedoButtons();
     requestAnimationFrame(() => SmartBoard.Canvas.resize());
     setTimeout(() => SmartBoard.Canvas.resize(), 60);
   }
@@ -2346,16 +2377,16 @@
       closeAllModals();
       return;
     }
+    if (openPopoverId) {
+      closePopovers();
+      return;
+    }
     if (dom.appShell.classList.contains('zen-fullscreen') || document.fullscreenElement || document.webkitFullscreenElement) {
       exitFullscreenMode();
       return;
     }
     if (SmartBoard.UICustomizer?.isEditMode()) {
       SmartBoard.UICustomizer.cancelAndExit();
-      return;
-    }
-    if (openPopoverId) {
-      closePopovers();
       return;
     }
     if (SmartBoard.TextTools.isEditing()) {
@@ -2927,33 +2958,76 @@
 
     // Color & Brush controls
     const handleCustomColorPick = (e) => {
-      prefs.color = e.target.value;
-      prefs.adaptiveInk = false;
-      if (prefs.tool === 'eraser') selectTool('pen');
-      const page = getActivePage();
-      const sel = page && selectedObjectId ? page.objects.find((o) => o.id === selectedObjectId) : null;
-      if (sel && (sel.type === 'graph' || sel.type === 'geometry' || sel.type === 'geometry3d') && sel.kind !== 'plane') {
-        updateObject({ ...sel, color: prefs.color, adaptiveInk: false });
-      }
-      SmartBoard.Storage.savePrefs(prefs);
-      syncStyleUI();
+      applyInkColorChoice(e.target.value, false);
     };
-    [dom.quickCustomColor, dom.popoverCustomColor, dom.fsColorInput].filter(Boolean).forEach((input) => {
+    [dom.quickCustomColor, dom.popoverCustomColor].filter(Boolean).forEach((input) => {
       input.addEventListener('input', handleCustomColorPick);
       input.addEventListener('change', handleCustomColorPick);
     });
+
+    if (dom.btnCloseStylePopover) {
+      dom.btnCloseStylePopover.addEventListener('click', closePopovers);
+    }
 
     if (dom.fsFloatingToolbar) {
       ['pointerdown', 'mousedown', 'touchstart'].forEach((evtName) => {
         dom.fsFloatingToolbar.addEventListener(evtName, (e) => e.stopPropagation());
       });
     }
-    if (dom.btnFsEraser) {
-      dom.btnFsEraser.addEventListener('click', () => selectTool('eraser'));
-    }
-    if (dom.btnFsSelect) {
-      dom.btnFsSelect.addEventListener('click', () => selectTool('select'));
-    }
+    const bindFsButtonAction = (btn, handler) => {
+      if (!btn) return;
+      let downPt = null;
+      btn.addEventListener('pointerdown', (e) => {
+        if (e.pointerType !== 'mouse') {
+          downPt = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        }
+      });
+      btn.addEventListener('pointercancel', () => { downPt = null; });
+      btn.addEventListener('pointerup', (e) => {
+        if (e.pointerType !== 'mouse' && downPt && downPt.id === e.pointerId) {
+          const dist = Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y);
+          downPt = null;
+          if (dist <= 20) {
+            e.preventDefault();
+            e.stopPropagation();
+            btn._lastTouchAct = performance.now();
+            handler();
+          }
+        }
+      });
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.detail !== 0 && performance.now() - (btn._lastTouchAct || 0) < 600) {
+          return;
+        }
+        handler();
+      });
+    };
+
+    bindFsButtonAction(dom.btnFsColor, () => {
+      if (prefs.tool === 'select' || prefs.tool === 'eraser') {
+        selectTool('pen');
+      }
+      togglePopover(dom.popoverStyle, dom.btnFsColor);
+    });
+    bindFsButtonAction(dom.btnFsEraser, () => {
+      closePopovers();
+      selectTool('eraser');
+    });
+    bindFsButtonAction(dom.btnFsSelect, () => {
+      closePopovers();
+      setSelectionMode('lasso');
+      selectTool('select');
+    });
+    bindFsButtonAction(dom.btnFsUndo, () => {
+      closePopovers();
+      undo();
+    });
+    bindFsButtonAction(dom.btnFsRedo, () => {
+      closePopovers();
+      redo();
+    });
 
     [dom.quickSizeSlider, dom.popoverSizeSlider].forEach((slider) => {
       slider.addEventListener('input', (e) => updateSize(e.target.value));
@@ -2987,6 +3061,30 @@
     if (dom.btnSelPaste) dom.btnSelPaste.addEventListener('click', pasteClipboardObjects);
     if (dom.btnSelPasteQuick) dom.btnSelPasteQuick.addEventListener('click', pasteClipboardObjects);
     if (dom.btnSelDuplicate) dom.btnSelDuplicate.addEventListener('click', duplicateSelectedObjects);
+    if (dom.btnSelRotate) {
+      dom.btnSelRotate.addEventListener('click', () => {
+        const page = getActivePage();
+        if (!page || !SmartBoard.Selection) return;
+        const selObjs = getSelectedObjects(page).filter((o) => !(o.type === 'graph' && o.kind === 'plane'));
+        if (selObjs.length === 0) return;
+        const cb = SmartBoard.Selection.computeCombinedBBox(selObjs);
+        if (!cb) return;
+        const px = (cb.minX + cb.maxX) * 0.5;
+        const py = (cb.minY + cb.maxY) * 0.5;
+        const delta = Math.PI / 12;
+        pushUndoSnapshot();
+        for (const orig of selObjs) {
+          const iObj = page.objects.findIndex((o) => o.id === orig.id);
+          if (iObj !== -1) {
+            page.objects[iObj] = SmartBoard.Selection.rotateObject(orig, px, py, delta, page);
+          }
+        }
+        SmartBoard.Graphing?.refreshLinkedBBoxes?.(page);
+        SmartBoard.Canvas.markInkDirty();
+        syncSelectionUI();
+        scheduleAutoSave();
+      });
+    }
     if (dom.btnSelGroup) dom.btnSelGroup.addEventListener('click', groupSelectedObjects);
     if (dom.btnSelUngroup) dom.btnSelUngroup.addEventListener('click', ungroupSelectedObjects);
     if (dom.btnSelClear) dom.btnSelClear.addEventListener('click', () => setSelectedIds([]));
@@ -3358,7 +3456,16 @@
     }
 
     // Backdrops & Modal Closes
-    dom.popoverBackdrop.addEventListener('click', closePopovers);
+    dom.popoverBackdrop.addEventListener('pointerdown', () => {
+      backdropPointerDown = true;
+    });
+    dom.popoverBackdrop.addEventListener('click', () => {
+      if (!backdropPointerDown && performance.now() - lastPopoverOpenedAt < 450) {
+        return;
+      }
+      backdropPointerDown = false;
+      closePopovers();
+    });
     dom.modalBackdrop.addEventListener('click', () => {
       if (promptResolveCallback) {
         const cb = promptResolveCallback;

@@ -115,6 +115,10 @@
     flex-wrap: wrap;
   }
 
+  .app-shell.zen-fullscreen .quick-props-bar {
+    max-width: calc(100% - 66px);
+  }
+
   .quick-props-bar > :not(.quick-selection-actions):not(.quick-select-mode-controls):not(.quick-media-controls):not(.quick-instrument-controls):not(.quick-geometry-controls):not(.quick-graph-controls):not(.quick-geom3d-controls) {
     display: none;
   }
@@ -156,12 +160,12 @@
   .fullscreen-floating-toolbar {
     right: calc(8px * var(--ui-scale) + env(safe-area-inset-right, 0px));
     padding: calc(4px * var(--ui-scale));
-    gap: calc(4px * var(--ui-scale));
+    gap: calc(5px * var(--ui-scale));
   }
 
   .fs-float-btn {
-    width: calc(36px * var(--ui-scale));
-    height: calc(36px * var(--ui-scale));
+    width: calc(38px * var(--ui-scale));
+    height: calc(38px * var(--ui-scale));
   }
 
   .zoom-btn {
@@ -183,6 +187,11 @@
   .popover-panel {
     width: min(calc(320px * var(--ui-scale)), calc(100vw - 16px));
     max-height: 62vh;
+  }
+
+  .app-shell.zen-fullscreen #popover-style {
+    width: min(calc(272px * var(--ui-scale)), calc(100vw - 74px));
+    max-width: calc(100vw - 74px);
   }
 
   .text-editor-overlay {
@@ -460,21 +469,25 @@ body.layout-landscape .popover-panel.popover-math-tools {
   .fullscreen-floating-toolbar {
     right: calc(8px * var(--ui-scale) + env(safe-area-inset-right, 0px));
     padding: calc(4px * var(--ui-scale));
-    gap: calc(4px * var(--ui-scale));
+    gap: calc(3px * var(--ui-scale));
   }
 
   .fs-float-btn {
-    width: calc(34px * var(--ui-scale));
-    height: calc(34px * var(--ui-scale));
+    width: calc(31px * var(--ui-scale));
+    height: calc(31px * var(--ui-scale));
   }
 
   .fs-float-btn svg {
-    width: calc(16px * var(--ui-scale));
-    height: calc(16px * var(--ui-scale));
+    width: calc(15px * var(--ui-scale));
+    height: calc(15px * var(--ui-scale));
   }
 
   .fs-color-swatch {
     width: calc(17px * var(--ui-scale));
     height: calc(17px * var(--ui-scale));
+  }
+
+  .popover-panel {
+    max-height: calc(100dvh - 20px);
   }
 }

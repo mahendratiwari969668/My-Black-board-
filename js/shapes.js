@@ -31,6 +31,59 @@
     };
   }
 
+  function getShapeCenter(shape) {
+    if (shape.shape === 'arc') {
+      return { x: shape.cx || 0, y: shape.cy || 0 };
+    }
+    if (shape.shape === 'circle') {
+      const c = getCircleBounds(shape.x1, shape.y1, shape.x2, shape.y2);
+      return { x: c.cx, y: c.cy };
+    }
+    if ((shape.shape === 'freehand-shape' || shape.shape === 'polygon') && Array.isArray(shape.points) && shape.points.length > 0) {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const p of shape.points) {
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y > maxY) maxY = p.y;
+      }
+      return { x: (minX + maxX) * 0.5, y: (minY + maxY) * 0.5 };
+    }
+    return {
+      x: ((shape.x1 || 0) + (shape.x2 || 0)) * 0.5,
+      y: ((shape.y1 || 0) + (shape.y2 || 0)) * 0.5
+    };
+  }
+
+  function toLocalPoint(wx, wy, cx, cy, rotation) {
+    if (!rotation) return { x: wx, y: wy };
+    const c = Math.cos(-rotation);
+    const s = Math.sin(-rotation);
+    const dx = wx - cx;
+    const dy = wy - cy;
+    return { x: cx + dx * c - dy * s, y: cy + dx * s + dy * c };
+  }
+
+  function rotatedRectBBox(minX, minY, maxX, maxY, cx, cy, rotation, pad) {
+    if (!rotation) {
+      return { minX: minX - pad, minY: minY - pad, maxX: maxX + pad, maxY: maxY + pad };
+    }
+    const c = Math.cos(rotation);
+    const s = Math.sin(rotation);
+    let rMinX = Infinity, rMinY = Infinity, rMaxX = -Infinity, rMaxY = -Infinity;
+    for (const [px, py] of [[minX, minY], [maxX, minY], [maxX, maxY], [minX, maxY]]) {
+      const dx = px - cx;
+      const dy = py - cy;
+      const rx = cx + dx * c - dy * s;
+      const ry = cy + dx * s + dy * c;
+      if (rx < rMinX) rMinX = rx;
+      if (ry < rMinY) rMinY = ry;
+      if (rx > rMaxX) rMaxX = rx;
+      if (ry > rMaxY) rMaxY = ry;
+    }
+    return { minX: rMinX - pad, minY: rMinY - pad, maxX: rMaxX + pad, maxY: rMaxY + pad };
+  }
+
   function computeBBox(shape) {
     const pad = Math.max(4, (shape.size || 4) * 0.7);
     if (shape.shape === 'freehand-shape' || shape.shape === 'polygon') {
@@ -74,6 +127,9 @@
     const maxX = Math.max(shape.x1, shape.x2);
     const maxY = Math.max(shape.y1, shape.y2);
     const extraPad = shape.shape === 'arrow' ? Math.max(pad, shape.size * 2.5) : pad;
+    if (shape.rotation && (shape.shape === 'rect' || shape.shape === 'filled-rect' || shape.shape === 'ellipse' || shape.shape === 'triangle')) {
+      return rotatedRectBBox(minX, minY, maxX, maxY, (minX + maxX) * 0.5, (minY + maxY) * 0.5, shape.rotation, extraPad);
+    }
     return {
       minX: minX - extraPad,
       minY: minY - extraPad,
@@ -125,6 +181,15 @@
         if (distToSegment(wx, wy, a.x, a.y, b.x, b.y) <= hitTol) return true;
       }
       return false;
+    }
+
+    if (shape.rotation && (shape.shape === 'rect' || shape.shape === 'filled-rect' || shape.shape === 'ellipse' || shape.shape === 'triangle')) {
+      const minX = Math.min(shape.x1, shape.x2);
+      const minY = Math.min(shape.y1, shape.y2);
+      const maxX = Math.max(shape.x1, shape.x2);
+      const maxY = Math.max(shape.y1, shape.y2);
+      const lp = toLocalPoint(wx, wy, (minX + maxX) * 0.5, (minY + maxY) * 0.5, shape.rotation);
+      return lp.x >= minX - hitTol && lp.x <= maxX + hitTol && lp.y >= minY - hitTol && lp.y <= maxY + hitTol;
     }
 
     // For closed shapes, check bbox (if filled, inside counts; if outline, near border or inside bounding region is intuitive)
@@ -246,6 +311,12 @@
     const opacity = shape.opacity ?? 1;
 
     ctx.save();
+    if (shape.rotation && (shape.shape === 'rect' || shape.shape === 'filled-rect' || shape.shape === 'ellipse' || shape.shape === 'triangle')) {
+      const rc = getShapeCenter(shape);
+      ctx.translate(rc.x, rc.y);
+      ctx.rotate(shape.rotation);
+      ctx.translate(-rc.x, -rc.y);
+    }
 
     if (shape.shape === 'line') {
       ctx.strokeStyle = strokeColor;

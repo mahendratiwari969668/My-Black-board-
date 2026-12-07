@@ -2388,6 +2388,7 @@ input[type="range"] {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
+  touch-action: manipulation;
 }
 
 .fs-float-btn {
@@ -2407,37 +2408,35 @@ input[type="range"] {
   transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), transform 80ms ease;
 }
 
+.fs-float-btn svg,
+.fs-float-btn .eraser-shape-badge {
+  pointer-events: none;
+}
+
 .fs-float-btn svg {
   width: calc(19px * var(--ui-scale));
   height: calc(19px * var(--ui-scale));
   flex-shrink: 0;
 }
 
-.fs-float-btn:hover {
+.fs-float-btn:hover:not(:disabled) {
   background: var(--bg-surface-hover);
   color: var(--text-primary);
 }
 
-.fs-float-btn:active {
+.fs-float-btn:active:not(:disabled) {
   transform: scale(0.95);
+}
+
+.fs-float-btn:disabled {
+  opacity: 0.36;
+  cursor: default;
 }
 
 .fs-float-btn.active {
   background: var(--accent-soft);
   color: var(--accent);
   border-color: rgba(56, 189, 248, 0.48);
-}
-
-.fs-color-input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-  border: none;
-  padding: 0;
-  margin: 0;
 }
 
 .fs-color-swatch {
@@ -2450,9 +2449,37 @@ input[type="range"] {
   pointer-events: none;
 }
 
-.fs-color-btn:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+.popover-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(8px * var(--ui-scale));
+}
+
+.popover-close-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  width: calc(30px * var(--ui-scale));
+  height: calc(30px * var(--ui-scale));
+  border-radius: calc(6px * var(--ui-scale));
+  font-size: calc(18px * var(--ui-scale));
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.popover-close-btn:hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+
+#popover-style .color-swatch-btn {
+  width: calc(30px * var(--ui-scale));
+  height: calc(30px * var(--ui-scale));
+  touch-action: manipulation;
 }
 
 /* Toast Notifications */

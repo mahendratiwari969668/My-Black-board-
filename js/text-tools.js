@@ -571,12 +571,32 @@
 
   function computeBBox(ctx, textObj) {
     const size = measureTextBlock(ctx, textObj);
-    return {
-      minX: textObj.x,
-      minY: textObj.y,
-      maxX: textObj.x + size.width,
-      maxY: textObj.y + size.height
-    };
+    textObj.textWidth = size.width;
+    textObj.textHeight = size.height;
+    const minX = textObj.x;
+    const minY = textObj.y;
+    const maxX = textObj.x + size.width;
+    const maxY = textObj.y + size.height;
+    const rot = textObj.rotation || 0;
+    if (!rot) {
+      return { minX, minY, maxX, maxY };
+    }
+    const cx = minX + size.width * 0.5;
+    const cy = minY + size.height * 0.5;
+    const c = Math.cos(rot);
+    const s = Math.sin(rot);
+    let rMinX = Infinity, rMinY = Infinity, rMaxX = -Infinity, rMaxY = -Infinity;
+    for (const [px, py] of [[minX, minY], [maxX, minY], [maxX, maxY], [minX, maxY]]) {
+      const dx = px - cx;
+      const dy = py - cy;
+      const rx = cx + dx * c - dy * s;
+      const ry = cy + dx * s + dy * c;
+      if (rx < rMinX) rMinX = rx;
+      if (ry < rMinY) rMinY = ry;
+      if (rx > rMaxX) rMaxX = rx;
+      if (ry > rMaxY) rMaxY = ry;
+    }
+    return { minX: rMinX, minY: rMinY, maxX: rMaxX, maxY: rMaxY };
   }
 
   function renderTextObject(ctx, textObj, mode) {
@@ -589,6 +609,14 @@
 
     ctx.save();
     ctx.globalAlpha = textObj.opacity ?? 1;
+    if (textObj.rotation) {
+      const size = measureTextBlock(ctx, textObj);
+      const cx = textObj.x + size.width * 0.5;
+      const cy = textObj.y + size.height * 0.5;
+      ctx.translate(cx, cy);
+      ctx.rotate(textObj.rotation);
+      ctx.translate(-cx, -cy);
+    }
 
     let cursorY = textObj.y;
     for (let i = 0; i < lines.length; i++) {
@@ -977,6 +1005,7 @@
     getEditingObjectId: () => (editingState ? editingState.id : null),
     renderTextObject,
     computeBBox,
+    measureTextBlock,
     parseMathLine,
     renderMathExpressionToCanvas,
     insertIntoField,

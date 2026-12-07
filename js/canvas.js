@@ -390,12 +390,18 @@
     }
     if (obj.type === 'geometry' && SmartBoard.Geometry) {
       SmartBoard.Geometry.renderSelectionHandles(targetCtx, obj, camera.zoom);
+      const hasNativeRotate = SmartBoard.Geometry.getEditHandles(obj, camera.zoom).some((h) => h.kind === 'shape-rotate');
+      if (!hasNativeRotate && SmartBoard.Selection) {
+        SmartBoard.Selection.renderRotateHandle(targetCtx, obj.bbox, camera.zoom);
+      }
     } else if (obj.type === 'geometry3d' && SmartBoard.Geometry3D) {
       SmartBoard.Geometry3D.renderSelectionHandles(targetCtx, obj, camera.zoom);
     } else if (obj.type === 'media' && SmartBoard.Media) {
       SmartBoard.Media.renderSelectionHandles(targetCtx, obj, camera.zoom);
     } else if (obj.type === 'graph' && SmartBoard.Graphing) {
       SmartBoard.Graphing.renderSelectionHandles(targetCtx, obj, camera.zoom);
+    } else if (SmartBoard.Selection) {
+      SmartBoard.Selection.renderRotateHandle(targetCtx, obj.bbox, camera.zoom);
     }
     targetCtx.restore();
   }
@@ -807,7 +813,13 @@
     const b = obj.bbox;
     if (!b) return false;
     if (wx < b.minX - tol || wx > b.maxX + tol || wy < b.minY - tol || wy > b.maxY + tol) return false;
-    if (obj.type === 'text') return true;
+    if (obj.type === 'text') {
+      if (obj.rotation && SmartBoard.Selection && obj.textWidth && obj.textHeight) {
+        const lp = SmartBoard.Selection.rotatePoint(wx, wy, obj.x + obj.textWidth * 0.5, obj.y + obj.textHeight * 0.5, -obj.rotation);
+        return lp.x >= obj.x - tol && lp.x <= obj.x + obj.textWidth + tol && lp.y >= obj.y - tol && lp.y <= obj.y + obj.textHeight + tol;
+      }
+      return true;
+    }
     if (obj.type === 'shape') return SmartBoard.Shapes.hitTest(obj, wx, wy, tol);
     if (obj.type === 'geometry' && SmartBoard.Geometry) return SmartBoard.Geometry.hitTest(obj, wx, wy, tol);
     if (obj.type === 'geometry3d' && SmartBoard.Geometry3D) return SmartBoard.Geometry3D.hitTest(obj, wx, wy, tol);
@@ -1095,9 +1107,16 @@
         const currentSel = selObjs[0];
         if (currentSel.type === 'text' && currentSel.bbox) {
           const pad = 6 / page.camera.zoom;
-          const hx = currentSel.bbox.maxX + pad;
-          const hy = currentSel.bbox.maxY + pad;
-          if (Math.hypot(world.x - hx, world.y - hy) <= 16 / Math.max(0.25, page.camera.zoom)) {
+          const tw = currentSel.textWidth || (currentSel.bbox.maxX - currentSel.bbox.minX);
+          const th = currentSel.textHeight || (currentSel.bbox.maxY - currentSel.bbox.minY);
+          let hx = currentSel.x + tw + pad;
+          let hy = currentSel.y + th + pad;
+          if (currentSel.rotation && SmartBoard.Selection) {
+            const rp = SmartBoard.Selection.rotatePoint(hx, hy, currentSel.x + tw * 0.5, currentSel.y + th * 0.5, currentSel.rotation);
+            hx = rp.x;
+            hy = rp.y;
+          }
+          if (Math.hypot(world.x - hx, world.y - hy) <= 18 / Math.max(0.25, page.camera.zoom)) {
             callbacks.pushUndoSnapshot();
             editGeomState = {
               id: currentSel.id,
@@ -1137,8 +1156,43 @@
             return;
           }
         }
+        // Universal interactive rotation handle for strokes, shapes, text, and non-rotated geometry objects
+        const hasOwnRotate = currentSel.type === 'geometry3d' || currentSel.type === 'media' || (currentSel.type === 'geometry' && SmartBoard.Geometry && SmartBoard.Geometry.getEditHandles(currentSel, page.camera.zoom).some((h) => h.kind === 'shape-rotate'));
+        if (!hasOwnRotate && !(currentSel.type === 'graph' && currentSel.kind === 'plane') && SmartBoard.Selection && SmartBoard.Selection.hitTestRotateHandle(currentSel.bbox, world.x, world.y, page.camera.zoom)) {
+          const cb = currentSel.bbox;
+          const pivotX = (cb.minX + cb.maxX) * 0.5;
+          const pivotY = (cb.minY + cb.maxY) * 0.5;
+          callbacks.pushUndoSnapshot();
+          editGeomState = {
+            engineType: 'group-rotate',
+            pivotX,
+            pivotY,
+            startAngle: Math.atan2(world.y - pivotY, world.x - pivotX),
+            origObjs: [JSON.parse(JSON.stringify(currentSel))],
+            moved: false
+          };
+          gestureMode = 'edit-geometry';
+          requestRender();
+          return;
+        }
       } else if (selObjs.length > 1 && SmartBoard.Selection) {
         const comboBox = SmartBoard.Selection.computeCombinedBBox(selObjs);
+        if (!selObjs.every((o) => o.type === 'graph' && o.kind === 'plane') && SmartBoard.Selection.hitTestRotateHandle(comboBox, world.x, world.y, page.camera.zoom)) {
+          const pivotX = (comboBox.minX + comboBox.maxX) * 0.5;
+          const pivotY = (comboBox.minY + comboBox.maxY) * 0.5;
+          callbacks.pushUndoSnapshot();
+          editGeomState = {
+            engineType: 'group-rotate',
+            pivotX,
+            pivotY,
+            startAngle: Math.atan2(world.y - pivotY, world.x - pivotX),
+            origObjs: selObjs.map((o) => JSON.parse(JSON.stringify(o))),
+            moved: false
+          };
+          gestureMode = 'edit-geometry';
+          requestRender();
+          return;
+        }
         const cornerHit = SmartBoard.Selection.getMultiResizeHandleAt(comboBox, world.x, world.y, page.camera.zoom);
         if (cornerHit) {
           callbacks.pushUndoSnapshot();
@@ -1155,11 +1209,13 @@
         }
       }
 
-      // If pointer lands on an already-selected object (or inside multi-selection bbox in rectangle mode), drag all selected objects together
+      // If pointer lands on an already-selected object or anywhere inside its dashed selection box, drag selected object(s)
       const hitSelected = selObjs.some((o) => hitTestSingle(page, o, world.x, world.y, tol));
-      const inComboBox = selObjs.length > 1 && selMode !== 'lasso' && SmartBoard.Selection && (() => {
+      const isOnlyBackgroundPlane = selObjs.length > 0 && selObjs.every((o) => o.type === 'graph' && o.kind === 'plane');
+      const boxPad = Math.max(tol, 16 / Math.max(0.25, page.camera?.zoom || 1));
+      const inComboBox = selObjs.length >= 1 && !isOnlyBackgroundPlane && SmartBoard.Selection && (() => {
         const cb = SmartBoard.Selection.computeCombinedBBox(selObjs);
-        return cb && world.x >= cb.minX - tol && world.x <= cb.maxX + tol && world.y >= cb.minY - tol && world.y <= cb.maxY + tol;
+        return cb && world.x >= cb.minX - boxPad && world.x <= cb.maxX + boxPad && world.y >= cb.minY - boxPad && world.y <= cb.maxY + boxPad;
       })();
       if (hitSelected || inComboBox) {
         callbacks.pushUndoSnapshot();
@@ -1362,6 +1418,25 @@
     }
 
     if (gestureMode === 'edit-geometry' && editGeomState) {
+      if (editGeomState.engineType === 'group-rotate' && SmartBoard.Selection) {
+        const curAng = Math.atan2(world.y - editGeomState.pivotY, world.x - editGeomState.pivotX);
+        let delta = curAng - editGeomState.startAngle;
+        if (e.shiftKey) {
+          delta = Math.round(delta / (Math.PI / 12)) * (Math.PI / 12);
+        }
+        editGeomState.moved = true;
+        for (const orig of editGeomState.origObjs) {
+          const iObj = page.objects.findIndex((o) => o.id === orig.id);
+          if (iObj !== -1) {
+            page.objects[iObj] = SmartBoard.Selection.rotateObject(orig, editGeomState.pivotX, editGeomState.pivotY, delta, page);
+          }
+        }
+        SmartBoard.Graphing?.refreshLinkedBBoxes?.(page);
+        inkDirty = true;
+        if (callbacks.onSelectionMutated) callbacks.onSelectionMutated();
+        requestRender();
+        return;
+      }
       if (editGeomState.engineType === 'multi-resize' && SmartBoard.Selection) {
         const ob = editGeomState.origBox;
         const nb = { ...ob };

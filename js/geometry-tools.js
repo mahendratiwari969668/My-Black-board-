@@ -549,7 +549,7 @@
 
   function hitTestHandle(obj, wx, wy, zoom = 1) {
     if (!obj || obj.type !== 'geometry') return null;
-    const tol = 15 / Math.max(0.25, zoom);
+    const tol = 18 / Math.max(0.25, zoom);
     const handles = getEditHandles(obj, zoom);
     for (const h of handles) {
       if (Math.hypot(wx - h.x, wy - h.y) <= tol) {

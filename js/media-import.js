@@ -106,7 +106,7 @@
 
   function hitTestHandle(obj, wx, wy, zoom = 1) {
     if (!obj || obj.type !== 'media' || obj.locked === true) return null;
-    const tol = 16 / Math.max(0.25, zoom);
+    const tol = 18 / Math.max(0.25, zoom);
     for (const h of getEditHandles(obj, zoom)) {
       if (Math.hypot(wx - h.x, wy - h.y) <= tol) return h;
     }
